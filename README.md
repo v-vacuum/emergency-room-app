@@ -28,3 +28,23 @@
 ```bash
    python app.py
 ```
+
+
+fyi: if you run the flask program, and the webpage doesn't show up, just restart it
+
+if you run flask, but don't see the database you're connected to/have an issue
+1. check that your .env variables for password and database that you want to access is correct
+2. check that mysql is running, you don't need mysqlworkbench for mysql to run
+
+to connect to mysql (i only know mac instructions, sorry kaelin you're lowkey on your own):
+```bash
+mysql -u root -p
+# Enter your password
+
+# if you're macos using homebrew
+# Start it
+brew services start mysql
+
+# Check if it's running
+brew services list
+```
