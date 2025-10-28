@@ -15,6 +15,122 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
+
+--
+-- Table structure for table `patient`
+--
+
+DROP TABLE IF EXISTS `patient`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `patient` (
+  `patientID` VARCHAR(11) NOT NULL,
+  `firstName` VARCHAR(50) DEFAULT NULL,
+  `middleName` VARCHAR(50) DEFAULT NULL,
+  `lastName` VARCHAR(50) DEFAULT NULL,
+  `address` VARCHAR(200) DEFAULT NULL,
+  `phoneNumber` BIGINT DEFAULT NULL,
+  `medHistory` text,
+  `healthCareNo` int DEFAULT NULL,
+  `sex` enum('male','female','intersex','other') DEFAULT NULL,
+  `dob` date DEFAULT NULL,
+  PRIMARY KEY (`patientID`),
+  CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `patient`
+--
+
+LOCK TABLES `patient` WRITE;
+/*!40000 ALTER TABLE `patient` DISABLE KEYS */;
+/*!40000 ALTER TABLE `patient` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `employee`
+--
+
+DROP TABLE IF EXISTS `employee`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `employee` (
+  `employeeID` int NOT NULL AUTO_INCREMENT,
+  `pagerNumber` int DEFAULT NULL,
+  `firstName` VARCHAR(50) DEFAULT NULL,
+  `middleName` VARCHAR(50) DEFAULT NULL,
+  `lastName` VARCHAR(50) DEFAULT NULL,
+  `licenseNumber` VARCHAR(20) DEFAULT NULL,
+  `isDoctor` tinyint(1) DEFAULT 0,
+  `isNurse` tinyint(1) DEFAULT 0,
+  PRIMARY KEY (`employeeID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `employee`
+--
+
+LOCK TABLES `employee` WRITE;
+/*!40000 ALTER TABLE `employee` DISABLE KEYS */;
+/*!40000 ALTER TABLE `employee` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `encounter`
+--
+
+DROP TABLE IF EXISTS `encounter`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `encounter` (
+  `patientID` VARCHAR(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) NOT NULL,
+  `triageLevel` enum('1','2','3','4','5') DEFAULT NULL,
+  `checkInTime` timestamp NULL DEFAULT NULL,
+  `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT NULL,
+  `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT NULL,
+  PRIMARY KEY (`encounterID`),
+  KEY `patientID` (`patientID`),
+  CONSTRAINT `encounter_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `encounter`
+--
+
+LOCK TABLES `encounter` WRITE;
+/*!40000 ALTER TABLE `encounter` DISABLE KEYS */;
+/*!40000 ALTER TABLE `encounter` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `ambulance`
+--
+
+DROP TABLE IF EXISTS `ambulance`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ambulance` (
+  `licenseNo` VARCHAR(20) NOT NULL,
+  `paramedicName` VARCHAR(50) NOT NULL,
+  `ambulanceStatus` enum('occupied','maintenance','outOfService') DEFAULT NULL,
+  `unitCode` VARCHAR(20) DEFAULT NULL,
+  PRIMARY KEY (`licenseNo`,`paramedicName`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ambulance`
+--
+
+LOCK TABLES `ambulance` WRITE;
+/*!40000 ALTER TABLE `ambulance` DISABLE KEYS */;
+/*!40000 ALTER TABLE `ambulance` ENABLE KEYS */;
+UNLOCK TABLES;
+
 --
 -- Table structure for table `admittedRoom`
 --
@@ -23,12 +139,12 @@ DROP TABLE IF EXISTS `admittedRoom`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `admittedRoom` (
-  `roomNumber` char(1) NOT NULL,
-  `floor` char(1) DEFAULT NULL,
+  `roomNumber` VARCHAR(10) NOT NULL,
+  `floor` VARCHAR(5) DEFAULT NULL,
   `triageZone` enum('1','2','3','4','5') DEFAULT NULL,
   `roomStatus` enum('occupied','available') DEFAULT NULL,
-  `encounterID` char(10) DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   PRIMARY KEY (`roomNumber`),
   KEY `encounterID` (`encounterID`),
   KEY `patientID` (`patientID`),
@@ -46,30 +162,6 @@ LOCK TABLES `admittedRoom` WRITE;
 /*!40000 ALTER TABLE `admittedRoom` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `ambulance`
---
-
-DROP TABLE IF EXISTS `ambulance`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `ambulance` (
-  `licenseNo` char(1) NOT NULL,
-  `paramedicName` char(1) NOT NULL,
-  `ambulanceStatus` enum('occupied','maintenance','outOfService') DEFAULT NULL,
-  `unitCode` char(1) DEFAULT NULL,
-  PRIMARY KEY (`licenseNo`,`paramedicName`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `ambulance`
---
-
-LOCK TABLES `ambulance` WRITE;
-/*!40000 ALTER TABLE `ambulance` DISABLE KEYS */;
-/*!40000 ALTER TABLE `ambulance` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `billingInvoice`
@@ -79,12 +171,12 @@ DROP TABLE IF EXISTS `billingInvoice`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `billingInvoice` (
-  `encounterID` char(5) DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `policyNumber` int DEFAULT NULL,
-  `invoiceID` int NOT NULL,
+  `invoiceID` int NOT NULL AUTO_INCREMENT,
   `invoiceDate` date DEFAULT NULL,
-  `subTotal` int DEFAULT NULL,
+  `subTotal` DECIMAL(10,2) DEFAULT NULL,
   `billingStatus` enum('final','draft','paid') DEFAULT NULL,
   PRIMARY KEY (`invoiceID`),
   KEY `encounterID` (`encounterID`),
@@ -92,7 +184,8 @@ CREATE TABLE `billingInvoice` (
   KEY `patientID` (`patientID`),
   CONSTRAINT `billinginvoice_ibfk_1` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
   CONSTRAINT `billinginvoice_ibfk_2` FOREIGN KEY (`policyNumber`) REFERENCES `insurance` (`policyNumber`),
-  CONSTRAINT `billinginvoice_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  CONSTRAINT `billinginvoice_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  CONSTRAINT `chk_subtotal_positive` CHECK (`subTotal` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -113,10 +206,10 @@ DROP TABLE IF EXISTS `delivers`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `delivers` (
-  `licenseNo` char(1) DEFAULT NULL,
-  `paramedicName` char(1) DEFAULT NULL,
-  `encounterID` char(10) DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `licenseNo` VARCHAR(20) DEFAULT NULL,
+  `paramedicName` VARCHAR(50) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   KEY `licenseNo` (`licenseNo`,`paramedicName`),
   KEY `encounterID` (`encounterID`),
   KEY `patientID` (`patientID`),
@@ -143,9 +236,9 @@ DROP TABLE IF EXISTS `emergencyContact`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `emergencyContact` (
-  `patientID` char(11) DEFAULT NULL,
-  `contactName` char(1) DEFAULT NULL,
-  `contactPhoneNo` int DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
+  `contactName` VARCHAR(50) DEFAULT NULL,
+  `contactPhoneNo` BIGINT DEFAULT NULL,
   KEY `patientID` (`patientID`),
   CONSTRAINT `emergencycontact_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -161,64 +254,6 @@ LOCK TABLES `emergencyContact` WRITE;
 UNLOCK TABLES;
 
 --
--- Table structure for table `employee`
---
-
-DROP TABLE IF EXISTS `employee`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `employee` (
-  `employeeID` int NOT NULL,
-  `pagerNumber` int DEFAULT NULL,
-  `firstName` char(1) DEFAULT NULL,
-  `middleName` char(1) DEFAULT NULL,
-  `lastName` char(1) DEFAULT NULL,
-  `licenseNumber` char(1) DEFAULT NULL,
-  `isDoctor` tinyint(1) DEFAULT NULL,
-  `isNurse` tinyint(1) DEFAULT NULL,
-  PRIMARY KEY (`employeeID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `employee`
---
-
-LOCK TABLES `employee` WRITE;
-/*!40000 ALTER TABLE `employee` DISABLE KEYS */;
-/*!40000 ALTER TABLE `employee` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `encounter`
---
-
-DROP TABLE IF EXISTS `encounter`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `encounter` (
-  `patientID` char(11) DEFAULT NULL,
-  `encounterID` char(5) NOT NULL,
-  `triageLevel` enum('1','2','3','4','5') DEFAULT NULL,
-  `checkInTime` timestamp NULL DEFAULT NULL,
-  `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT NULL,
-  `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT NULL,
-  PRIMARY KEY (`encounterID`),
-  KEY `patientID` (`patientID`),
-  CONSTRAINT `encounter_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `encounter`
---
-
-LOCK TABLES `encounter` WRITE;
-/*!40000 ALTER TABLE `encounter` DISABLE KEYS */;
-/*!40000 ALTER TABLE `encounter` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
 -- Table structure for table `ERHandoff`
 --
 
@@ -226,9 +261,9 @@ DROP TABLE IF EXISTS `ERHandoff`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `ERHandoff` (
-  `handOffID` char(1) NOT NULL,
-  `licenseNo` char(1) DEFAULT NULL,
-  `paramedicName` char(1) DEFAULT NULL,
+  `handOffID` VARCHAR(20) NOT NULL,
+  `licenseNo` VARCHAR(20) DEFAULT NULL,
+  `paramedicName` VARCHAR(50) DEFAULT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text,
   PRIMARY KEY (`handOffID`),
@@ -255,9 +290,9 @@ DROP TABLE IF EXISTS `generates`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `generates` (
   `policyNumber` int DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `invoiceID` int DEFAULT NULL,
-  `encounterID` char(10) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
   KEY `policyNumber` (`policyNumber`),
   KEY `patientID` (`patientID`),
   KEY `invoiceID` (`invoiceID`),
@@ -286,15 +321,16 @@ DROP TABLE IF EXISTS `insurance`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `insurance` (
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `policyNumber` int NOT NULL,
   `memberId` int DEFAULT NULL,
-  `memberName` char(1) DEFAULT NULL,
-  `companyName` char(1) DEFAULT NULL,
-  `coverageAvailable` int DEFAULT NULL,
+  `memberName` VARCHAR(50) DEFAULT NULL,
+  `companyName` VARCHAR(50) DEFAULT NULL,
+  `coverageAvailable` DECIMAL(10,2) DEFAULT NULL,
   PRIMARY KEY (`policyNumber`),
   KEY `patientID` (`patientID`),
-  CONSTRAINT `insurance_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  CONSTRAINT `insurance_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  CONSTRAINT `chk_coverage_nonnegative` CHECK (`coverageAvailable` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -315,11 +351,11 @@ DROP TABLE IF EXISTS `invoiceAdjustment`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `invoiceAdjustment` (
-  `encounterID` char(10) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
   `policyNumber` int DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `invoiceID` int DEFAULT NULL,
-  `coverageProvided` int DEFAULT NULL,
+  `coverageProvided` DECIMAL(10,2) DEFAULT NULL,
   KEY `encounterID` (`encounterID`),
   KEY `policyNumber` (`policyNumber`),
   KEY `patientID` (`patientID`),
@@ -349,11 +385,11 @@ DROP TABLE IF EXISTS `medDisp`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `medDisp` (
   `dispByEmployeeID` int NOT NULL,
-  `adminMethod` char(1) DEFAULT NULL,
+  `adminMethod` VARCHAR(50) DEFAULT NULL,
   `dispTime` timestamp NULL DEFAULT NULL,
-  `medName` char(1) DEFAULT NULL,
-  `strength` char(1) DEFAULT NULL,
-  `dosageForm` char(1) DEFAULT NULL,
+  `medName` VARCHAR(100) DEFAULT NULL,
+  `strength` VARCHAR(20) DEFAULT NULL,
+  `dosageForm` VARCHAR(50) DEFAULT NULL,
   PRIMARY KEY (`dispByEmployeeID`),
   KEY `medName` (`medName`,`strength`,`dosageForm`),
   CONSTRAINT `meddisp_ibfk_1` FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
@@ -377,13 +413,15 @@ DROP TABLE IF EXISTS `medInv`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `medInv` (
-  `medName` char(1) NOT NULL,
-  `strength` char(1) NOT NULL,
-  `dosageForm` char(1) NOT NULL,
-  `cost` int DEFAULT NULL,
+  `medName` VARCHAR(100) NOT NULL,
+  `strength` VARCHAR(20) NOT NULL,
+  `dosageForm` VARCHAR(50) NOT NULL,
+  `cost` DECIMAL(10,2) DEFAULT NULL,
   `expiry` date DEFAULT NULL,
   `amount` int DEFAULT NULL,
-  PRIMARY KEY (`medName`,`strength`,`dosageForm`)
+  PRIMARY KEY (`medName`,`strength`,`dosageForm`),
+  CONSTRAINT `chk_cost_nonnegative` CHECK (`cost` >= 0),
+  CONSTRAINT `chk_amount_nonnegative` CHECK (`amount` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -396,36 +434,6 @@ LOCK TABLES `medInv` WRITE;
 /*!40000 ALTER TABLE `medInv` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `patient`
---
-
-DROP TABLE IF EXISTS `patient`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `patient` (
-  `patientID` char(11) NOT NULL,
-  `firstName` char(1) DEFAULT NULL,
-  `middleName` char(1) DEFAULT NULL,
-  `lastName` char(1) DEFAULT NULL,
-  `address` char(1) DEFAULT NULL,
-  `phoneNumber` int DEFAULT NULL,
-  `medHistory` text,
-  `healthCareNo` int DEFAULT NULL,
-  `sex` enum('male','female','intersex','other') DEFAULT NULL,
-  `dob` date DEFAULT NULL,
-  PRIMARY KEY (`patientID`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `patient`
---
-
-LOCK TABLES `patient` WRITE;
-/*!40000 ALTER TABLE `patient` DISABLE KEYS */;
-/*!40000 ALTER TABLE `patient` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `prescribedByDoc`
@@ -435,12 +443,12 @@ DROP TABLE IF EXISTS `prescribedByDoc`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `prescribedByDoc` (
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `employeeID` int DEFAULT NULL,
   `dispByEmployeeID` int DEFAULT NULL,
-  `medName` char(1) DEFAULT NULL,
-  `strength` char(1) DEFAULT NULL,
-  `dosageForm` char(1) DEFAULT NULL,
+  `medName` VARCHAR(100) DEFAULT NULL,
+  `strength` VARCHAR(20) DEFAULT NULL,
+  `dosageForm` VARCHAR(50) DEFAULT NULL,
   KEY `medName` (`medName`,`strength`,`dosageForm`),
   KEY `dispByEmployeeID` (`dispByEmployeeID`),
   KEY `employeeID` (`employeeID`),
@@ -469,13 +477,13 @@ DROP TABLE IF EXISTS `resultsIn`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `resultsIn` (
-  `handOffID` char(1) DEFAULT NULL,
-  `encounterID` char(10) DEFAULT NULL,
-  `patientID` char(11) DEFAULT NULL,
+  `handOffID` VARCHAR(20) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   KEY `handOffID` (`handOffID`),
   KEY `encounterID` (`encounterID`),
   KEY `patientID` (`patientID`),
-  CONSTRAINT `resultsin_ibfk_1` FOREIGN KEY (`handOffID`) REFERENCES `ERHandOff` (`handOffID`),
+  CONSTRAINT `resultsin_ibfk_1` FOREIGN KEY (`handOffID`) REFERENCES `ERHandoff` (`handOffID`),
   CONSTRAINT `resultsin_ibfk_2` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
   CONSTRAINT `resultsin_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -498,7 +506,7 @@ DROP TABLE IF EXISTS `treatedByDoc`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `treatedByDoc` (
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `employeeID` int DEFAULT NULL,
   KEY `patientID` (`patientID`),
   KEY `employeeID` (`employeeID`),
@@ -524,7 +532,7 @@ DROP TABLE IF EXISTS `triagedByNurse`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `triagedByNurse` (
-  `patientID` char(11) DEFAULT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
   `employeeID` int DEFAULT NULL,
   KEY `patientID` (`patientID`),
   KEY `employeeID` (`employeeID`),
