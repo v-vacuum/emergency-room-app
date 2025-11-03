@@ -1,26 +1,48 @@
-from flask import Flask, render_template_string, request, redirect, url_for, flash
-from flask_mysqldb import MySQL
+from flask import Flask, render_template_string, render_template, request, redirect, url_for, flash
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text
 import os
 from dotenv import load_dotenv
 import uuid
+from datetime import datetime
 
 # load environment variables from .env file
 load_dotenv()
 app = Flask(__name__)
 
-# mysql config using our env variables
-app.config['MYSQL_HOST'] = os.getenv('MYSQL_HOST', 'localhost')
-app.config['MYSQL_USER'] = os.getenv('MYSQL_USER', 'root')
-app.config['MYSQL_PASSWORD'] = os.getenv('MYSQL_PASSWORD')
-app.config['MYSQL_DB'] = os.getenv('MYSQL_DB')
-app.config['MYSQL_PORT'] = int(os.getenv('MYSQL_PORT', 3306))
+# sqlalchemy config using our env variables
+db_user = os.getenv('MYSQL_USER', 'root')
+db_password = os.getenv('MYSQL_PASSWORD')
+db_host = os.getenv('MYSQL_HOST', 'localhost')
+db_port = os.getenv('MYSQL_PORT', '3306')
+db_name = os.getenv('MYSQL_DB')
+
+# create the connection string
+app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
 
-mysql = MySQL(app)
+# initialize sqlalchemy
+db = SQLAlchemy(app)
 
 # opens the base.html file (the nav bar + body text) to use as the base template
 with open('templates/base.html', 'r') as f:
     BASE_TEMPLATE = f.read()
+
+# define patient model
+class Patient(db.Model):
+    __tablename__ = 'patient'
+
+    patientID = db.Column(db.String(11), primary_key=True)
+    firstName = db.Column(db.String(100))
+    middleName = db.Column(db.String(100))
+    lastName = db.Column(db.String(100))
+    address = db.Column(db.String(255))
+    phoneNumber = db.Column(db.BigInteger)
+    medHistory = db.Column(db.Text)
+    healthCareNo = db.Column(db.BigInteger)
+    sex = db.Column(db.Enum('male', 'female', 'intersex', 'other'))
+    dob = db.Column(db.Date)
 
 # generate unique patient id using uuid
 def generate_patient_id():
@@ -37,13 +59,11 @@ def index():
 @app.route('/test-db')
 def test_db():
     try:
-        cur = mysql.connection.cursor()
-        cur.execute("SELECT DATABASE()")
-        # get one row from last query executed
-        db_name = cur.fetchone()
-        cur.close()
+        # test connection by running a simple query
+        result = db.session.execute(text("SELECT DATABASE()"))
+        db_name = result.scalar()
         # display on page
-        content = f"<h1>database connection test</h1><p>connected to: <strong>{db_name[0]}</strong></p>"
+        content = f"<h1>database connection test</h1><p>connected to: <strong>{db_name}</strong></p>"
     except Exception as e:
         content = f"<h1>Connection Failed</h1><p>Error: {str(e)}</p>"
     return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
@@ -51,15 +71,11 @@ def test_db():
 @app.route('/patients')
 def view_patients():
     try:
-        cur = mysql.connection.cursor()
-        # get all patients from database
-        cur.execute("SELECT * FROM patient ORDER BY patientID")
-        patients = cur.fetchall()
+        # get all patients from database using sqlalchemy
+        patients = Patient.query.order_by(Patient.patientID).all()
 
-        # get column names
-        cur.execute("DESCRIBE patient")
-        columns = [col[0] for col in cur.fetchall()]
-        cur.close()
+        # get column names from the model
+        columns = [column.name for column in Patient.__table__.columns]
 
         # build the table html
         content = """
@@ -81,7 +97,9 @@ def view_patients():
         if patients:
             for patient in patients:
                 content += '<tr>'
-                for val in patient:
+                for col in columns:
+                    # get the value for each column
+                    val = getattr(patient, col)
                     # format the display value
                     if val is None:
                         display_val = 'NULL'
@@ -114,7 +132,7 @@ def add_patient():
             last_name = request.form.get('lastName')
             address = request.form.get('address') or None
 
-            # handle phone number - convert to int or None
+            # handle phone number, convert to int or None
             phone_number = request.form.get('phoneNumber')
             if phone_number and phone_number.strip():
                 phone_number = int(phone_number)
@@ -133,90 +151,36 @@ def add_patient():
             sex = request.form.get('sex')
             dob = request.form.get('dob')
 
-            # insert into database
-            cur = mysql.connection.cursor()
-            query = """
-                INSERT INTO patient
-                (patientID, firstName, middleName, lastName, address, phoneNumber,
-                 medHistory, healthCareNo, sex, dob)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """
-            cur.execute(query, (patient_id, first_name, middle_name, last_name,
-                              address, phone_number, med_history, health_care_no,
-                              sex, dob))
-            mysql.connection.commit()
-            cur.close()
+            # create new patient object
+            new_patient = Patient(
+                patientID=patient_id,
+                firstName=first_name,
+                middleName=middle_name,
+                lastName=last_name,
+                address=address,
+                phoneNumber=phone_number,
+                medHistory=med_history,
+                healthCareNo=health_care_no,
+                sex=sex,
+                dob=dob
+            )
+
+            # add to database and commit
+            db.session.add(new_patient)
+            db.session.commit()
 
             # show success message and redirect
             flash(f'Patient added successfully! Patient ID: {patient_id}', 'success')
             return redirect(url_for('view_patients'))
 
         except Exception as e:
+            # rollback in case of error
+            db.session.rollback()
             # show error message if something went wrong
             flash(f'Error adding patient: {str(e)}', 'danger')
 
-
-    content = """
-    <h1>Add New Patient</h1>
-    <form method="POST" style="max-width: 600px; margin: 20px 0;">
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">First Name <span style="color: red;">*</span></label>
-            <input type="text" name="firstName" required maxlength="100" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Middle Name</label>
-            <input type="text" name="middleName" maxlength="100" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Last Name <span style="color: red;">*</span></label>
-            <input type="text" name="lastName" required maxlength="100" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Address</label>
-            <input type="text" name="address" maxlength="255" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Phone Number</label>
-            <input type="tel" name="phoneNumber" pattern="[0-9]{10}" placeholder="1234567890" maxlength="10" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-            <small style="color: #666;">Enter 10 digit phone number</small>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Medical History</label>
-            <textarea name="medHistory" rows="4" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"></textarea>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Health Care Number</label>
-            <input type="number" name="healthCareNo" min="0" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Sex <span style="color: red;">*</span></label>
-            <select name="sex" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-                <option value="">-- Select --</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="intersex">Intersex</option>
-                <option value="other">Other</option>
-            </select>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Date of Birth <span style="color: red;">*</span></label>
-            <input type="date" name="dob" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
-        </div>
-
-        <button type="submit" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 16px;">Add Patient</button>
-        <a href="/patients" style="margin-left: 10px; padding: 10px 20px; background: #6c757d; color: white; text-decoration: none; border-radius: 3px; display: inline-block;">Cancel</a>
-    </form>
-    """
-
-    return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
+    # show the form (GET request) - now using render_template instead of inline html
+    return render_template('add_patient.html')
 
 if __name__ == '__main__':
     app.run(debug=True)
