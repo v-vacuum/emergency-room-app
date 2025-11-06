@@ -36,8 +36,8 @@ CREATE TABLE `patient` (
   `dob` date NOT NULL,
   PRIMARY KEY (`patientID`),
   CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0),
-  CONSTRAINT `chk_patient_phone_length` CHECK (CHAR_LENGTH(`phoneNumber`) = 10),
-  
+  CONSTRAINT `chk_patient_phone_length` CHECK (CHAR_LENGTH(`phoneNumber`) = 10)
+
   -- Must be validated in app code, CURDATE must be transformed into a non changing value.
   -- CONSTRAINT `chk_dob_valid` CHECK (`dob` < CURDATE())
 
