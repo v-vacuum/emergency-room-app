@@ -265,6 +265,14 @@ def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
         if isinstance(val, str):
             return val[:maxlen] if maxlen is not None else val
         return val
+    
+    def positive_int_for(col_type: str, min_allowed: int = 1) -> int:
+        lo, hi = int_bounds(col_type)  # you already have int_bounds(...)
+        lo = max(lo, min_allowed)
+        if lo > hi:
+            lo, hi = min_allowed, max(min_allowed, hi)
+        return random.randint(lo, hi)
+
 
     # ---------- DATES & TIMES (handle BEFORE any name-based rules) ----------
     # Any column typed as date/datetime/timestamp/time OR whose name clearly
@@ -279,12 +287,15 @@ def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
 
     # ---------- PHONE ----------
     if "phone" in name or "tel" in name:
-        if data_type in ("int", "bigint", "mediumint", "smallint", "tinyint"):
-            return bounded_int_for(col_type)
+        if data_type in ("int","bigint","mediumint","smallint","tinyint"):
+            # respect CHECK (phone > 0) and the column's UNSIGNED/signed bounds
+            return positive_int_for(col_type, min_allowed=1)
+        # else (varchar): keep digits-only & trim (as you already do)
+        ml = max_str_len(col_type)
         raw = fake.phone_number()
         digits = "".join(ch for ch in raw if ch.isdigit()) or "".join(str(random.randint(0,9)) for _ in range(10))
-        ml = max_str_len(col_type)
         return digits[:ml] if ml is not None else digits
+
 
     # ---------- ROOM ----------
     if "room" in name:
