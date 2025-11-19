@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ER Database – Employees</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 180px;
+    background: #ddd;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    padding-top: 20px;
+  }
+  .sidebar a {
+    display: block;
+    padding: 14px 20px;
+    text-decoration: none;
+    color: #333;
+    font-weight: bold;
+  }
+  .sidebar a.active {
+    background: #f26522;
+    color: white;
+  }
+  .sidebar a:hover {
+    background: #bbb;
+  }
+
+  /* Page Layout */
+  .main {
+    margin-left: 180px;
+    padding: 20px;
+  }
+
+  /* Filter/Search Bar */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #e6e6e6;
+    padding: 10px;
+    border-radius: 5px;
+  }
+  select, input[type="text"] {
+    padding: 8px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+  }
+
+  /* Employee Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    margin-top: 20px;
+  }
+  th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ccc;
+    text-align: left;
+  }
+  th {
+    background: #f2f2f2;
+  }
+
+  /* Form Section */
+  .form-section {
+    margin-top: 30px;
+    background: white;
+    padding: 20px;
+    border-radius: 6px;
+  }
+  .form-section h2 {
+    margin-top: 0;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+  }
+  .form-grid input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+  }
+
+  button {
+    margin-top: 20px;
+    padding: 12px 18px;
+    background: #f26522;
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 16px;
+  }
+  button:hover {
+    background: #d9531e;
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <a href="#">Rooms</a>
+  <a href="#">Patients</a>
+  <a href="#">Encounters</a>
+  <a class="active" href="#">Employees</a>
+  <a href="#">MedInv</a>
+</div>
+
+<div class="main">
+
+  <!-- Filter + Search Bar -->
+  <div class="top-bar">
+    <select>
+      <option>Filter</option>
+      <option>Doctors</option>
+      <option>Nurses</option>
+      <option>By License No.</option>
+    </select>
+
+    <input type="text" placeholder="Search...">
+  </div>
+
+  <!-- Employee Table -->
+  <table>
+    <tr>
+      <th>Employee ID</th>
+      <th>Pager No.</th>
+      <th>Role</th>
+      <th>Name</th>
+      <th>License No.</th>
+    </tr>
+    <!-- Sample rows -->
+    <tr>
+      <td>0000000000</td>
+      <td>Pager no.</td>
+      <td>Doctor/Nurse</td>
+      <td>First MiddleInit, Last</td>
+      <td>License no.</td>
+    </tr>
+    <tr>
+      <td>0000000000</td>
+      <td>Pager no.</td>
+      <td>Doctor/Nurse</td>
+      <td>First MiddleInit, Last</td>
+      <td>License no.</td>
+    </tr>
+    <tr>
+      <td>0000000000</td>
+      <td>Pager no.</td>
+      <td>Doctor/Nurse</td>
+      <td>First MiddleInit, Last</td>
+      <td>License no.</td>
+    </tr>
+  </table>
+
+  <!-- Insert New Employee Form -->
+  <div class="form-section">
+    <h2>Create / Insert New Employee</h2>
+
+    <form class="form-grid">
+      <input type="text" placeholder="Employee ID">
+      <input type="text" placeholder="Pager Number">
+      <input type="text" placeholder="First Name">
+      <input type="text" placeholder="Last Name">
+      <input type="text" placeholder="Role (Doctor/Nurse)">
+      <input type="text" placeholder="License Number">
+    </form>
+
+    <button type="submit">Add Employee</button>
+  </div>
+
+</div>
+
+</body>
+</html>
