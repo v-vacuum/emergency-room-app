@@ -19,7 +19,7 @@ ROW_TARGETS = {
     "patient": 60,
     "employee": 25,
     "encounter": 150,
-    "admittedroom": 36,
+    "room": 150,  # added room table
     "ambulance": 20,
     "insurance": 60,
     "billinginvoice": 120,
@@ -28,7 +28,7 @@ ROW_TARGETS = {
     "erhandoff": 80,
     "generates": 120,
     "medinv": 60,
-    "meddisp": 120,
+    "meddisp": 25,  # limited to employee count
     "prescribedbydoc": 120,
     "resultsin": 120,
     "treatedbydoc": 120,
@@ -189,7 +189,7 @@ def get_row_count(conn, table: str) -> int:
     with conn.cursor() as cur:
         cur.execute(f"SELECT COUNT(*) FROM `{table}`")
         return cur.fetchone()[0]
-    
+
 def plate_code(maxlen: int | None) -> str:
     """
     Make a license/plate-like code that fits the column.
@@ -201,7 +201,7 @@ def plate_code(maxlen: int | None) -> str:
     # Common plate lengths are 6–7; if your column is shorter, we still fit.
     length = max(3, min(maxlen, 8))
     return "".join(random.choices(alphabet, k=length))
-  
+
 
 def phone_clean(maxlen: int | None):
     # get a phone from Faker, keep digits only, then trim to fit
@@ -265,7 +265,7 @@ def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
         if isinstance(val, str):
             return val[:maxlen] if maxlen is not None else val
         return val
-    
+
     def positive_int_for(col_type: str, min_allowed: int = 1) -> int:
         lo, hi = int_bounds(col_type)  # you already have int_bounds(...)
         lo = max(lo, min_allowed)
@@ -286,11 +286,16 @@ def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
         return f"{random.randint(0,23):02d}:{random.randint(0,59):02d}:{random.randint(0,59):02d}"
 
     # ---------- PHONE ----------
+    # ---------- PHONE ----------
     if "phone" in name or "tel" in name:
         if data_type in ("int","bigint","mediumint","smallint","tinyint"):
-            # respect CHECK (phone > 0) and the column's UNSIGNED/signed bounds
+            # Special case: patient.phoneNumber needs exactly 10 digits
+            if "phonenumber" in name.lower() or "phone_number" in name.lower():
+                # Generate 10-digit number (CHAR_LENGTH check requires exactly 10 digits)
+                return random.randint(1000000000, 9999999999)
+            # Other phone fields: respect CHECK (phone > 0) and bounds
             return positive_int_for(col_type, min_allowed=1)
-        # else (varchar): keep digits-only & trim (as you already do)
+        # varchar phone: keep digits-only & trim
         ml = max_str_len(col_type)
         raw = fake.phone_number()
         digits = "".join(ch for ch in raw if ch.isdigit()) or "".join(str(random.randint(0,9)) for _ in range(10))
@@ -362,6 +367,10 @@ def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
     # ---------- GENERIC TEXT ----------
     if data_type in ("char", "varchar", "text", "mediumtext", "longtext"):
         return trim(fake.word())
+
+    if name.endswith("dob") or name == "dob":
+        # Generate realistic birth dates (1-100 years old)
+        return random_date(date(1924, 1, 1), date(2024, 1, 1))
 
     return None
 
