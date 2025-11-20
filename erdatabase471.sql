@@ -437,7 +437,7 @@ DROP TABLE IF EXISTS `medDisp`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `medDisp` (
   `dispByEmployeeID` int NOT NULL,
-  `adminMethod` text DEFAULT "Not specified",
+  `adminMethod` text DEFAULT ('Not specified'),
   `dispTime` timestamp NULL DEFAULT NULL,
   `medName` VARCHAR(100) DEFAULT NULL,
   `strength` int DEFAULT NULL,
