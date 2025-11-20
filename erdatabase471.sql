@@ -35,7 +35,9 @@ CREATE TABLE `patient` (
   `healthCareNo` int(9) NULL DEFAULT NULL,
   `sex` enum('male','female','intersex','other') NOT NULL,
   `dob` date NOT NULL,
+  
   PRIMARY KEY (`patientID`),
+
   CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0),
   CONSTRAINT `chk_patient_phone_length` CHECK (CHAR_LENGTH(`phoneNumber`) = 10),
   CONSTRAINT `chk_patient_healthCareNo_positive` CHECK (`healthCareNo` > 0)
@@ -74,7 +76,7 @@ CREATE TABLE `employee` (
   `isDoctor` tinyint(1) DEFAULT 0,
   `isNurse` tinyint(1) DEFAULT 0,
 
-  PRIMARY KEY (`employeeID`)
+  PRIMARY KEY (`employeeID`),
 
   CONSTRAINT `chk_employee_id_positive` CHECK (`employeeID` >= 0),
   CONSTRAINT `chk_employee_pager_positive` CHECK (`pagerNumber` >= 0)
@@ -109,6 +111,7 @@ CREATE TABLE `encounter` (
 
   PRIMARY KEY (`encounterID`),
   KEY `patientID` (`patientID`),
+
   CONSTRAINT `encounter_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -604,7 +607,7 @@ CREATE TABLE `triagedByNurse` (
 
   CONSTRAINT `triagedbynurse_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
   CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
-  
+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
