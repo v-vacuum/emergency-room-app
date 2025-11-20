@@ -162,8 +162,8 @@ DROP TABLE IF EXISTS `room`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `room` (
   `roomNumber` int(3) NOT NULL,
-  `floor` enum(0, 1, 3) NOT NULL,
-  `triageZone` enum(1, 2, 3, 4, 5) DEFAULT NULL,
+  `floor` enum('1', '2', '3') NOT NULL,
+  `triageZone` enum('1', '2', '3', '4', '5') DEFAULT NULL,
   `roomStatus` enum('occupied', 'available') DEFAULT 'available',
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
