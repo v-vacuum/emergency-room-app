@@ -35,7 +35,7 @@ CREATE TABLE `patient` (
   `healthCareNo` int(9) NULL DEFAULT NULL,
   `sex` enum('male','female','intersex','other') NOT NULL,
   `dob` date NOT NULL,
-  
+
   PRIMARY KEY (`patientID`),
 
   CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0),
@@ -163,8 +163,8 @@ DROP TABLE IF EXISTS `room`;
 CREATE TABLE `room` (
   `roomNumber` int(3) NOT NULL,
   `floor` enum(0, 1, 3) NOT NULL,
-  `triageZone` enum('1','2','3','4','5') DEFAULT NULL,
-  `roomStatus` enum('occupied','available') DEFAULT 'available',
+  `triageZone` enum(1, 2, 3, 4, 5) DEFAULT NULL,
+  `roomStatus` enum('occupied', 'available') DEFAULT 'available',
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
