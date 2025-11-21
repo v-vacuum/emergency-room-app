@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>ER Database – Employees</title>
+
 <style>
   body {
     margin: 0;
@@ -10,14 +11,13 @@
     background: #f4f4f4;
   }
 
-  /* Sidebar */
+  /* ================= Sidebar ================= */
   .sidebar {
     width: 180px;
     background: #ddd;
     height: 100vh;
     position: fixed;
-    top: 0;
-    left: 0;
+    top: 0; left: 0;
     padding-top: 20px;
   }
   .sidebar a {
@@ -35,25 +35,42 @@
     background: #bbb;
   }
 
-  /* Page Layout */
+  /* ================= Main content ================= */
   .main {
     margin-left: 180px;
-    padding: 20px;
+    padding: 25px;
   }
 
-  /* Filter/Search Bar */
+  /* Top bar with filter/search */
   .top-bar {
     display: flex;
     align-items: center;
     gap: 10px;
     background: #e6e6e6;
-    padding: 10px;
+    padding: 10px 15px;
     border-radius: 5px;
   }
+
   select, input[type="text"] {
     padding: 8px;
     border: 1px solid #aaa;
     border-radius: 4px;
+  }
+
+  /* + Button */
+  .add-button {
+    margin-left: auto;
+    background: #f26522;
+    color: white;
+    padding: 7px 12px;
+    border-radius: 4px;
+    font-weight: bold;
+    cursor: pointer;
+    border: none;
+    font-size: 18px;
+  }
+  .add-button:hover {
+    background: #d9531e;
   }
 
   /* Employee Table */
@@ -72,42 +89,71 @@
     background: #f2f2f2;
   }
 
-  /* Form Section */
-  .form-section {
-    margin-top: 30px;
-    background: white;
-    padding: 20px;
+  /* ================== Modal =================== */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.3);
+    justify-content: center;
+    align-items: center;
+  }
+
+  .modal {
+    width: 420px;
+    background: #dcdcdc;
+    padding: 25px;
     border-radius: 6px;
+    position: relative;
   }
-  .form-section h2 {
+
+  .modal h2 {
     margin-top: 0;
+    margin-bottom: 15px;
   }
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-  }
-  .form-grid input {
+
+  .modal input,
+  .modal select {
     width: 100%;
     padding: 10px;
+    margin-bottom: 12px;
     border: 1px solid #aaa;
     border-radius: 4px;
   }
 
-  button {
-    margin-top: 20px;
-    padding: 12px 18px;
+  .modal button {
     background: #f26522;
     color: white;
-    border: none;
-    cursor: pointer;
+    padding: 10px 15px;
     border-radius: 4px;
-    font-size: 16px;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 14px;
   }
-  button:hover {
+  .modal button:hover {
     background: #d9531e;
   }
+
+  /* Close (X) button */
+  .close-btn {
+    position: absolute;
+    top: 10px; right: 10px;
+    font-size: 20px;
+    cursor: pointer;
+  }
 </style>
+
+<script>
+function openModal() {
+  document.getElementById("modal-bg").style.display = "flex";
+}
+function closeModal() {
+  document.getElementById("modal-bg").style.display = "none";
+}
+</script>
+
 </head>
 <body>
 
@@ -115,13 +161,13 @@
   <a href="#">Rooms</a>
   <a href="#">Patients</a>
   <a href="#">Encounters</a>
-  <a class="active" href="#">Employees</a>
+  <a class="active" href="/employees">Employees</a>
   <a href="#">MedInv</a>
 </div>
 
 <div class="main">
 
-  <!-- Filter + Search Bar -->
+  <!-- Top bar -->
   <div class="top-bar">
     <select>
       <option>Filter</option>
@@ -130,58 +176,64 @@
       <option>By License No.</option>
     </select>
 
-    <input type="text" placeholder="Search...">
+    <input type="text" placeholder="Search…">
+
+    <button class="add-button" onclick="openModal()">+</button>
   </div>
 
   <!-- Employee Table -->
   <table>
     <tr>
       <th>Employee ID</th>
-      <th>Pager No.</th>
+      <th>Pager</th>
       <th>Role</th>
       <th>Name</th>
-      <th>License No.</th>
+      <th>License</th>
     </tr>
-    <!-- Sample rows -->
+
+    {% for e in employees %}
     <tr>
-      <td>0000000000</td>
-      <td>Pager no.</td>
-      <td>Doctor/Nurse</td>
-      <td>First MiddleInit, Last</td>
-      <td>License no.</td>
+      <td>{{ e.employeeID }}</td>
+      <td>{{ e.pagerNumber }}</td>
+      <td>{% if e.isDoctor %}Doctor{% elif e.isNurse %}Nurse{% else %}-{% endif %}</td>
+      <td>
+        {{ e.firstName }}
+        {% if e.middleName %}{{ e.middleName[0] }}.{% endif %}
+        {{ e.lastName }}
+      </td>
+      <td>{{ e.licenseNumber }}</td>
     </tr>
-    <tr>
-      <td>0000000000</td>
-      <td>Pager no.</td>
-      <td>Doctor/Nurse</td>
-      <td>First MiddleInit, Last</td>
-      <td>License no.</td>
-    </tr>
-    <tr>
-      <td>0000000000</td>
-      <td>Pager no.</td>
-      <td>Doctor/Nurse</td>
-      <td>First MiddleInit, Last</td>
-      <td>License no.</td>
-    </tr>
+    {% endfor %}
   </table>
 
-  <!-- Insert New Employee Form -->
-  <div class="form-section">
-    <h2>Create / Insert New Employee</h2>
+</div>
 
-    <form class="form-grid">
-      <input type="text" placeholder="Employee ID">
-      <input type="text" placeholder="Pager Number">
-      <input type="text" placeholder="First Name">
-      <input type="text" placeholder="Last Name">
-      <input type="text" placeholder="Role (Doctor/Nurse)">
-      <input type="text" placeholder="License Number">
+<!-- ===================== Modal ======================= -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <span class="close-btn" onclick="closeModal()">×</span>
+    <h2>Create Employee</h2>
+
+    <form method="POST" action="/employees">
+
+      <input type="number" name="employeeID" placeholder="Employee ID" required>
+      <input type="number" name="pagerNumber" placeholder="Pager Number">
+
+      <input type="text" name="licenseNumber" placeholder="License No. (6 chars)" maxlength="6" required>
+
+      <input type="text" name="firstName" placeholder="First name" required>
+      <input type="text" name="middleName" placeholder="Middle name">
+      <input type="text" name="lastName" placeholder="Last name" required>
+
+      <select name="role" required>
+        <option value="">Select role</option>
+        <option value="doctor">Doctor</option>
+        <option value="nurse">Nurse</option>
+      </select>
+
+      <button type="submit">Add Employee</button>
     </form>
-
-    <button type="submit">Add Employee</button>
   </div>
-
 </div>
 
 </body>

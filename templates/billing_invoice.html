@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ER Database – Billing Invoices</title>
+
+<style>
+  body { margin: 0; font-family: Arial; background: #f4f4f4; }
+  .sidebar { width: 180px; background: #ddd; height: 100vh; position: fixed; padding-top: 20px; }
+  .sidebar a { display: block; padding: 14px 20px; text-decoration: none; color: #333; font-weight: bold; }
+  .sidebar a.active { background: #f26522; color: white; }
+  .main { margin-left: 180px; padding: 20px; }
+  table { width: 100%; border-collapse: collapse; background: white; margin-top: 20px; }
+  th, td { padding: 12px; border-bottom: 1px solid #ccc; }
+  th { background: #f2f2f2; }
+  .form-section { margin-top: 25px; padding: 20px; background: white; border-radius: 6px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+  input, select { padding: 8px; border: 1px solid #aaa; border-radius: 4px; }
+  button { margin-top: 15px; padding: 12px; background: #f26522; color: white; border: none; cursor: pointer; border-radius: 4px; }
+  button:hover { background: #d9531e; }
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <a href="/rooms">Rooms</a>
+  <a href="/patients">Patients</a>
+  <a href="/encounters">Encounters</a>
+  <a href="/employees">Employees</a>
+  <a class="active" href="/billing">Billing</a>
+  <a href="/medinv">MedInv</a>
+</div>
+
+<div class="main">
+
+  <h1>Billing Invoices</h1>
+
+  <!-- INVOICE TABLE -->
+  <table>
+    <tr>
+      <th>Invoice ID</th>
+      <th>Patient</th>
+      <th>Encounter</th>
+      <th>Policy #</th>
+      <th>Date</th>
+      <th>Total</th>
+      <th>Status</th>
+    </tr>
+
+    {% for inv in invoices %}
+    <tr>
+      <td>{{ inv.invoiceID }}</td>
+      <td>{{ inv.patientID }}</td>
+      <td>{{ inv.encounterID }}</td>
+      <td>{{ inv.policyNumber }}</td>
+      <td>{{ inv.invoiceDate }}</td>
+      <td>${{ inv.subTotal }}</td>
+      <td>{{ inv.billingStatus }}</td>
+        <!-- ACTIONS -->
+    <td>
+        <a href="/billing/edit/{{ inv.invoiceID }}"
+        style="padding: 6px 10px; background: #007bff; color: white; text-decoration: none; border-radius: 4px;">
+        Edit
+        </a>
+
+        <form method="POST" style="display:inline;">
+        <input type="hidden" name="invoiceID" value="{{ inv.invoiceID }}">
+        <input type="hidden" name="action" value="delete">
+        <button type="submit"
+                style="padding: 6px 10px; background: #d9534f; color: white; border: none; border-radius: 4px;">
+            Delete
+        </button>
+        </form>
+    </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <!-- ADD NEW INVOICE FORM -->
+  <div class="form-section">
+    <h2>Create Billing Invoice</h2>
+
+    <form method="POST" class="form-grid">
+
+      <!-- PATIENT DROPDOWN -->
+      <select name="patientID" required>
+        <option value="">Select Patient</option>
+        {% for p in patients %}
+          <option value="{{ p.patientID }}">
+            {{ p.firstName }} {{ p.lastName }} ({{ p.patientID }})
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- ENCOUNTER DROPDOWN -->
+      <select name="encounterID" required>
+        <option value="">Select Encounter</option>
+        {% for e in encounters %}
+          <option value="{{ e.encounterID }}">
+            Encounter {{ e.encounterID }} — Patient {{ e.patientID }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- POLICY DROPDOWN -->
+      <select name="policyNumber" required>
+        <option value="">Select Policy Number</option>
+        {% for ins in policies %}
+          <option value="{{ ins.policyNumber }}">
+            {{ ins.policyNumber }} — {{ ins.companyName }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- SUBTOTAL -->
+      <input type="number" step="0.01" name="subTotal" placeholder="Subtotal (0 or more)" min="0">
+
+      <button type="submit">Create Invoice</button>
+    </form>
+  </div>
+
+</div>
+
+</body>
+</html>
