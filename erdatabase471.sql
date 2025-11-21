@@ -104,7 +104,7 @@ CREATE TABLE `encounter` (
   `patientID` VARCHAR(11) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   -- triage number urgency: 1 (most) <-> 5 (least)
-  `triageLevel` enum('1','2','3','4','5') DEFAULT 5,
+  `triageLevel` enum('1','2','3','4','5') DEFAULT '5',
   `checkInTime` timestamp NULL DEFAULT NULL,
   `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT 'waiting',
   `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT 'walk in',
@@ -309,7 +309,8 @@ CREATE TABLE `ERHandoff` (
   PRIMARY KEY (`handOffID`),
   KEY `licenseNo` (`licenseNo`,`paramedicName`),
 
-  CONSTRAINT `erhandoff_ibfk_1` FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`)
+  CONSTRAINT `erhandoff_ibfk_1` FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`) ON UPDATE CASCADE
+  
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -439,9 +440,9 @@ CREATE TABLE `medDisp` (
   `dispByEmployeeID` int NOT NULL,
   `adminMethod` text DEFAULT ('Not specified'),
   `dispTime` timestamp NULL DEFAULT NULL,
-  `medName` VARCHAR(100) DEFAULT NULL,
-  `strength` int DEFAULT NULL,
-  `dosageForm` enum('Pill', 'Liquid', 'IV') DEFAULT NULL,
+  `medName` VARCHAR(100) NOT NULL,
+  `strength` int NOT NULL,
+  `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
 
   PRIMARY KEY (`dispByEmployeeID`),
   KEY `medName` (`medName`,`strength`,`dosageForm`),
@@ -470,7 +471,7 @@ DROP TABLE IF EXISTS `medInv`;
 CREATE TABLE `medInv` (
   `medName` VARCHAR(100) NOT NULL,
   `strength` int NOT NULL,
-  `dosageForm` VARCHAR(50) NOT NULL,
+  `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
   `cost` DECIMAL(10,2) DEFAULT 0,
   `expiry` date NULL DEFAULT NULL,
   `amount` int DEFAULT 0,
@@ -502,20 +503,20 @@ DROP TABLE IF EXISTS `prescribedByDoc`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `prescribedByDoc` (
   `patientID` VARCHAR(11) NOT NULL,
-  `employeeID` int NOT NULL,
-  `dispByEmployeeID` int DEFAULT NULL,
+  `doctorID` int(11) NOT NULL,
+  `dispByEmployeeID` int(11) NOT NULL,
   `medName` VARCHAR(100) DEFAULT NULL,
-  `strength` VARCHAR(20) DEFAULT NULL,
-  `dosageForm` VARCHAR(50) DEFAULT NULL,
+  `strength` int NOT NULL,
+  `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
 
   KEY `medName` (`medName`,`strength`,`dosageForm`),
   KEY `dispByEmployeeID` (`dispByEmployeeID`),
-  KEY `employeeID` (`employeeID`),
+  KEY `doctorID` (`doctorID`),
   KEY `patientID` (`patientID`),
 
   CONSTRAINT `prescribedbydoc_ibfk_1` FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`),
   CONSTRAINT `prescribedbydoc_ibfk_2` FOREIGN KEY (`dispByEmployeeID`) REFERENCES `medDisp` (`dispByEmployeeID`),
-  CONSTRAINT `prescribedbydoc_ibfk_3` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
+  CONSTRAINT `prescribedbydoc_ibfk_3` FOREIGN KEY (`doctorID`) REFERENCES `employee` (`employeeID`),
   CONSTRAINT `prescribedbydoc_ibfk_4` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -538,7 +539,7 @@ DROP TABLE IF EXISTS `resultsIn`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `resultsIn` (
-  `handOffID` VARCHAR(20) NOT NULL,
+  `handOffID` int NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
@@ -571,7 +572,7 @@ DROP TABLE IF EXISTS `treatedByDoc`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `treatedByDoc` (
   `patientID` VARCHAR(11) NOT NULL,
-  `employeeID` int NOT NULL,
+  `employeeID` int(11) NOT NULL,
 
   KEY `patientID` (`patientID`),
   KEY `employeeID` (`employeeID`),
@@ -600,13 +601,13 @@ DROP TABLE IF EXISTS `triagedByNurse`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `triagedByNurse` (
   `patientID` VARCHAR(11) NOT NULL,
-  `employeeID` int NOT NULL,
+  `nurseID` int(11) NOT NULL,
 
   KEY `patientID` (`patientID`),
-  KEY `employeeID` (`employeeID`),
+  KEY `nurseID` (`nurseID`),
 
   CONSTRAINT `triagedbynurse_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+  CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`nurseID`) REFERENCES `employee` (`employeeID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
