@@ -187,9 +187,13 @@ if __name__ == '__main__':
 
 
 class Insurance(db.Model):
-    __tableName__ = 'insurance'
+    __tablename__ = 'insurance'
 
-    policyNumber = db.column(db.Integer, primary_key = True) 
-    patientID = db.column(db.String(10), ForeignKey("patient.patientID"))
-    invoiceID = db.column(db.Integer)
-    encounterID = db.column(db.String(10), ForeignKey("patient.patientID"))
+    patientID = db.Column(db.String(10), db.ForeignKey("patient.patientID"), nullable = False)
+    policyNumber = db.Column(db.Integer, primary_key = True) 
+    memberID = db.Column(db.Integer, nullable = False)
+    memberName = db.Column(db.String(50), nullable = False)
+    companyName = db.Column(db.String(50), nullable = False)
+    coverageAvailable = db.Column(db.Numeric(10, 2))
+
+
