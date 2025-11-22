@@ -1,6 +1,6 @@
 from flask import Flask, render_template_string, render_template, request, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import text, ForeignKey
 import os
 from dotenv import load_dotenv
 import uuid
@@ -184,3 +184,12 @@ def add_patient():
 
 if __name__ == '__main__':
     app.run(debug=True)
+
+
+class Insurance(db.Model):
+    __tableName__ = 'insurance'
+
+    policyNumber = db.column(db.Integer, primary_key = True) 
+    patientID = db.column(db.String(10), ForeignKey("patient.patientID"))
+    invoiceID = db.column(db.Integer)
+    encounterID = db.column(db.String(10), ForeignKey("patient.patientID"))
