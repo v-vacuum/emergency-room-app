@@ -182,10 +182,6 @@ def add_patient():
     # show the form (GET request) - now using render_template instead of inline html
     return render_template('add_patient.html')
 
-if __name__ == '__main__':
-    app.run(debug=True)
-
-
 class Insurance(db.Model):
     __tablename__ = 'insurance'
 
@@ -196,4 +192,14 @@ class Insurance(db.Model):
     companyName = db.Column(db.String(50), nullable = False)
     coverageAvailable = db.Column(db.Numeric(10, 2))
 
+@app.route('/view-insurance')
+def view_insurance():          
+    return 
 
+@app.route('/add-insurance')
+def add_insurance():
+    return
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
