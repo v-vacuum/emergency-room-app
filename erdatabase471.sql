@@ -503,7 +503,7 @@ DROP TABLE IF EXISTS `prescribedByDoc`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `prescribedByDoc` (
   `patientID` VARCHAR(11) NOT NULL,
-  `doctorID` int(11) NOT NULL,
+  `employeeID` int(11) NOT NULL,
   `dispByEmployeeID` int(11) NOT NULL,
   `medName` VARCHAR(100) DEFAULT NULL,
   `strength` int NOT NULL,
@@ -601,13 +601,13 @@ DROP TABLE IF EXISTS `triagedByNurse`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `triagedByNurse` (
   `patientID` VARCHAR(11) NOT NULL,
-  `nurseID` int(11) NOT NULL,
+  `employeeID` int(11) NOT NULL,
 
   KEY `patientID` (`patientID`),
-  KEY `nurseID` (`nurseID`),
+  KEY `employeeID` (`employeeID`),
 
   CONSTRAINT `triagedbynurse_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`nurseID`) REFERENCES `employee` (`employeeID`)
+  CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
