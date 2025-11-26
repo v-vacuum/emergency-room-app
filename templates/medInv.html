@@ -34,8 +34,10 @@
                     <strong>{{ medicine.medName}}</strong>
                 </div>
                 <div class="list-button">
-                    <!-- plus button to add new encounter -->
-                    <button onclick="window.location.href='/generate-medDisp'">
+                    <!-- plus button to create a medicine dispense, pass the information through link-->
+                    <button
+                        onclick="window.location.href='/generate-medDisp?medName={{ medicine.medName }}&strength={{ medicine.strength }}&dosageForm={{ medicine.dosageForm }}'"
+                    >
                         Dispense Medicine
                     </button>
                 </div>

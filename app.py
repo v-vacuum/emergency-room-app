@@ -97,7 +97,17 @@ class MedDisp(db.Model):
         ),
     )
 
+class Employee(db.Model):
+    __tablename__ = 'employee'
 
+    employeeID = Column(Integer, primary_key=True, nullable=False)
+    pagerNumber = Column(Integer, nullable=True)
+    firstName = Column(String(50), nullable=False)
+    middleName = Column(String(50), nullable=True)
+    lastName = Column(String(50), nullable=False)
+    licenseNumber = Column(String(6), nullable=False)
+    isDoctor = Column(Integer, default=0)
+    isNurse = Column(Integer, default=0)
 
 # generate unique patient id using uuid
 def generate_patient_id():
@@ -283,69 +293,75 @@ def medinv():
 
 @app.route('/generate-medDisp', methods=['GET', 'POST'])
 def generate_medDisp():
-    if request.method == 'POST':
-        try:
-            # generate unique patient id
-            patient_id = generate_patient_id()
+    # GET = show form
+    if request.method == 'GET':
+        medName = request.args.get('medName')
+        strength = request.args.get('strength')
+        dosageForm = request.args.get('dosageForm')
 
-            # get form data
-            # .get() returns None if the field doens't exist
-            first_name = request.form.get('firstName')
-            middle_name = request.form.get('middleName') or None
-            last_name = request.form.get('lastName')
-            address = request.form.get('address') or None
+        # fetch employees to show in dropdown
+        employees = Employee.query.order_by(Employee.employeeID).all()
 
-            # handle phone number, convert to int or None
-            # need to check if it empty string before convering to int
-            phone_number = request.form.get('phoneNumber')
-            if phone_number and phone_number.strip():
-                phone_number = int(phone_number)
-            else:
-                phone_number = None
+        return render_template(
+            'generate_medDisp.html',
+            medName=medName,
+            strength=strength,
+            dosageForm=dosageForm,
+            employees=employees
+        )
+    #POST
+    try:
+        emp_id = int(request.form.get('employeeID'))
+        medName = request.form.get('medName')
+        strength = int(request.form.get('strength'))
+        dosageForm = request.form.get('dosageForm')
+        adminMethod = request.form.get('adminMethod')
+        amount = int(request.form.get('amount'))
 
-            med_history = request.form.get('medHistory') or None
+        # verify employee exists
+        employee = Employee.query.get(emp_id)
+        if not employee:
+            flash("Employee ID does not exist", "danger")
+            return redirect(url_for('medinv'))
 
-            # handle health care number convert to int or None
-            health_care_no = request.form.get('healthCareNo')
-            if health_care_no and health_care_no.strip():
-                health_care_no = int(health_care_no)
-            else:
-                health_care_no = None
+        # verify inventory exists
+        med = MedInv.query.filter_by(
+            medName=medName,
+            strength=strength,
+            dosageForm=dosageForm
+        ).first()
 
-            sex = request.form.get('sex')
-            dob = request.form.get('dob')
+        if not med:
+            flash("Medicine not found in inventory.", "danger")
+            return redirect(url_for('medinv'))
 
-            # create new patient object, does not save to db just creates the python object
-            new_patient = Patient(
-                patientID=patient_id,
-                firstName=first_name,
-                middleName=middle_name,
-                lastName=last_name,
-                address=address,
-                phoneNumber=phone_number,
-                medHistory=med_history,
-                healthCareNo=health_care_no,
-                sex=sex,
-                dob=dob
-            )
+        # check stock
+        if med.amount < amount:
+            flash("Not enough stock to dispense.", "danger")
+            return redirect(url_for('medinv'))
 
-            # add to database and commit
-            # this actually saves to db
-            db.session.add(new_patient)
-            db.session.commit()
+        # deduct amount dispensed
+        med.amount -= amount
 
-            # show success message and redirect
-            flash(f'Patient added successfully! Patient ID: {patient_id}', 'success')
-            return redirect(url_for('view_patients'))
+        new_disp = MedDisp(
+            dispByEmployeeID=emp_id,
+            adminMethod=adminMethod,
+            dispTime=datetime.now().date(),
+            medName=medName,
+            strength=strength,
+            dosageForm=dosageForm
+        )
 
-        except Exception as e:
-            # rollback in case of error (undoes any changes)
-            db.session.rollback()
-            # show error message if something went wrong
-            flash(f'Error adding patient: {str(e)}', 'danger')
+        db.session.add(new_disp)
+        db.session.commit()
 
-    # show the form (GET request)
-    return render_template('generate_medDisp.html')
+        flash("Medicine dispensed successfully!", "success")
+        return redirect(url_for('medinv'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error dispensing medicine: {str(e)}", "danger")
+        return redirect(url_for('medinv'))
 
 #this is not a page, but is used to add new medicine into the system
 @app.route('/add-medicine', methods=['POST'])
