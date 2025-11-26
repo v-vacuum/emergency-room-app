@@ -228,7 +228,23 @@ def encounter_details(encounter_id):
 #place holder
 @app.route('/add-encounter', methods=['GET', 'POST'])
 def add_encounter():
-    return render_template('placeholder.html', page_name='Add Encounter')
+    #get all partient data and then give it the the template to render
+    # since the template needs patient data to render
+    patients = Patient.query.all()
+    patients_data = [
+        {
+            "patientID": p.patientID,
+            "firstName": p.firstName,
+            "middleName": p.middleName,
+            "lastName": p.lastName
+        } for p in patients
+    ]
+
+    return render_template(
+        'add_encounters.html',
+        page_name='Add Encounter',
+        patients=patients_data
+    )
 
 # more placeholders
 @app.route('/rooms')
