@@ -1,0 +1,213 @@
+{% extends 'base.html' %} {% block content %}
+<!-- left window for patients list, i based a lot of this off of encounters so look at encounters for details-->
+<div class="window">
+    <div class="window-header">
+        <h3>Patients</h3>
+        <div class="window-controls">
+            <button onclick="window.location.href='/add-patient'">+</button>
+        </div>
+    </div>
+    <div class="window-content">
+        <div class="filter-container">
+            <select id="sortSelect" onchange="sortPatients()">
+                <!--this doesn't do anything yet lol -->
+                <option value="id">Sort by ID</option>
+                <option value="name">Sort by Name</option>
+                <option value="dob">Sort by Date of Birth</option>
+            </select>
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchPatients()"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
+        </div>
+
+        <div id="patientsList">
+            {% if patients %} {% for patient in patients %}
+            <div
+                class="list-item"
+                onclick="selectPatient('{{ patient.patientID }}')"
+                id="patient-{{ patient.patientID }}"
+            >
+                <div><strong>{{ patient.patientID }}</strong></div>
+                <div class="list-item-text">
+                    {{ patient.firstName }} {% if patient.middleName %}{{
+                    patient.middleName[0] }}. {% endif %} {{ patient.lastName }}
+                </div>
+                <div class="list-item-text">
+                    {% if patient.phoneNumber %}({{ '%010d' %
+                    patient.phoneNumber }}){% else %}No phone{% endif %}
+                </div>
+            </div>
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No patients found
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- right window for patient details -->
+<div class="window">
+    <div class="window-header">
+        <h3>Patient Info</h3>
+        <div class="window-controls">
+            <button
+                id="createEncounterBtn"
+                onclick="createEncounter()"
+                style="display: none"
+            >
+                Create encounter
+            </button>
+        </div>
+    </div>
+    <div class="window-content" id="patientInfo">
+        <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
+            Select a patient to view details
+        </p>
+    </div>
+</div>
+
+<script>
+    let selectedPatientId = null;
+
+    function selectPatient(patientId) {
+        // remove previous selection
+        if (selectedPatientId) {
+            const prevSelected = document.getElementById(
+                "patient-" + selectedPatientId,
+            );
+            if (prevSelected) prevSelected.classList.remove("selected");
+        }
+
+        // highlight selection in orange
+        const selected = document.getElementById("patient-" + patientId);
+        if (selected) selected.classList.add("selected");
+        selectedPatientId = patientId;
+
+        // show create encounter button in top right corner
+        document.getElementById("createEncounterBtn").style.display = "block";
+
+        // load patient details
+        fetch("/patient-details/" + patientId)
+            .then((response) => response.json())
+            .then((data) => {
+                displayPatientInfo(data); //display using the function below
+            })
+            .catch((error) => {
+                //error otheroise
+                document.getElementById("patientInfo").innerHTML =
+                    '<p style="color: #e74c3c;">Error loading patient details</p>';
+            });
+    }
+
+    function displayPatientInfo(patient) {
+        const infoDiv = document.getElementById("patientInfo");
+        infoDiv.innerHTML = `
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">Patient Details</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; width: 40%;">Patient ID:</td>
+                    <td style="padding: 10px;">${patient.patientID}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Full Name:</td>
+                    <td style="padding: 10px;">${patient.firstName} ${patient.middleName || ""} ${patient.lastName}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Date of Birth:</td>
+                    <td style="padding: 10px;">${patient.dob}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Sex:</td>
+                    <td style="padding: 10px;">${patient.sex}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Address:</td>
+                    <td style="padding: 10px;">${patient.address || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Phone Number:</td>
+                    <td style="padding: 10px;">${patient.phoneNumber || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Health Care No:</td>
+                    <td style="padding: 10px;">${patient.healthCareNo || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; vertical-align: top;">Medical History:</td>
+                    <td style="padding: 10px;">${patient.medHistory || "None recorded"}</td>
+                </tr>
+            </table>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #2c3e50;">Emergency Contacts</h3>
+            <div id="emergencyContacts">
+                ${
+                    patient.emergencyContacts &&
+                    patient.emergencyContacts.length > 0
+                        ? patient.emergencyContacts
+                              .map(
+                                  (contact) => `
+                        <div style="padding: 10px; background: #f8f9fa; margin-bottom: 10px; border-radius: 3px;">
+                            <strong>${contact.contactName}</strong><br>
+                            <span style="color: #666;">Phone: ${contact.contactPhoneNo || "N/A"}</span>
+                        </div>
+                    `,
+                              )
+                              .join("")
+                        : '<p style="color: #7f8c8d;">No emergency contacts on file</p>'
+                }
+            </div>
+        `;
+    }
+
+    function createEncounter() {
+        //switches page to the create encounter page, and also passes the patient id to that page
+        if (selectedPatientId) {
+            window.location.href =
+                "/add-encounter?patientId=" + selectedPatientId;
+        }
+    }
+
+    function searchPatients() {
+        //search pateitns
+        const searchValue = document
+            .getElementById("searchInput")
+            .value.toLowerCase();
+        const items = document.querySelectorAll(".list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchValue)) {
+                item.style.display = "block";
+            } else {
+                item.style.display = "none";
+            }
+        });
+    }
+
+    function sortPatients() {
+        //this is the select to sort by option but doesnt work yet
+        const sortValue = document.getElementById("sortSelect").value;
+        const list = document.getElementById("patientsList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) => {
+            const textA = a.textContent.toLowerCase();
+            const textB = b.textContent.toLowerCase();
+            return textA.localeCompare(textB);
+        });
+
+        items.forEach((item) => list.appendChild(item));
+    }
+</script>
+{% endblock %}

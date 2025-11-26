@@ -1,42 +1,47 @@
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<title>Edit Employee</title>
-</head>
+{% extends 'base.html' %}
+{% block content %}
 
-<body style="margin-left:180px; font-family:Arial; background:#f4f4f4; padding:20px;">
+<div style="padding: 20px; background: #e4e8eb; height: 100vh;">
+    <div style="
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        border: 1px solid #ccc;
+    ">
+        <h2 style="margin-top: 0;">Employees</h2>
 
-<h1>Edit Employee {{ emp.employeeID }}</h1>
+        <!-- Search Bar + Add Button -->
+        <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
+            <input type="text" placeholder="Search..." 
+                style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 250px;">
+            
+            <a href="/employees/add" style="
+                background: #4a90e2;
+                color: white;
+                padding: 8px 12px;
+                border-radius: 4px;
+                text-decoration: none;
+            ">Add Employee</a>
+        </div>
 
-<form method="POST" style="background:white; padding:20px; border-radius:6px; width:400px;">
+        <!-- Employee List -->
+        <div style="max-height: 78vh; overflow-y: auto;">
+            {% for emp in employees %}
+            <div style="padding: 12px; border-bottom: 1px solid #ddd;">
+                <div style="font-weight: bold; font-size: 16px;">{{ emp.emp_id }}</div>
+                <div style="color: #444;">
+                    Role: {{ emp.role }} |
+                    Pager: {{ emp.pager }} |
+                    License: {{ emp.license_no }}
+                </div>
+                <div style="margin-top: 3px;">
+                    {{ emp.first_name }} {{ emp.middle_name }} {{ emp.last_name }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
 
-  <label>Pager Number</label>
-  <input type="number" name="pagerNumber" value="{{ emp.pagerNumber }}" style="width:100%;padding:10px;margin-bottom:10px">
+    </div>
+</div>
 
-  <label>First Name</label>
-  <input type="text" name="firstName" value="{{ emp.firstName }}" required style="width:100%;padding:10px;margin-bottom:10px">
-
-  <label>Middle Name</label>
-  <input type="text" name="middleName" value="{{ emp.middleName }}" style="width:100%;padding:10px;margin-bottom:10px">
-
-  <label>Last Name</label>
-  <input type="text" name="lastName" value="{{ emp.lastName }}" required style="width:100%;padding:10px;margin-bottom:10px">
-
-  <label>License Number</label>
-  <input type="text" name="licenseNumber" value="{{ emp.licenseNumber }}" maxlength="6" required style="width:100%;padding:10px;margin-bottom:10px">
-
-  <label>Role</label>
-  <select name="role" style="width:100%;padding:10px;margin-bottom:20px">
-    <option value="doctor" {% if emp.isDoctor %}selected{% endif %}>Doctor</option>
-    <option value="nurse" {% if emp.isNurse %}selected{% endif %}>Nurse</option>
-  </select>
-
-  <button type="submit" style="padding:12px;background:#f26522;color:white;border:none;border-radius:4px;">
-    Save Changes
-  </button>
-
-</form>
-
-</body>
-</html>
+{% endblock %}

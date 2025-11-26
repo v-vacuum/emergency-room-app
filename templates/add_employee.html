@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div style="padding: 20px; background: #e4e8eb; height: 100vh;">
+    <h1>Add Employee</h1>
+
+    <form method="POST" style="
+        max-width: 600px;
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        border: 1px solid #ccc;
+    ">
+
+        <label>First Name</label>
+        <input type="text" name="firstName" required class="form-input">
+
+        <label>Middle Name</label>
+        <input type="text" name="middleName" class="form-input">
+
+        <label>Last Name</label>
+        <input type="text" name="lastName" required class="form-input">
+
+        <label>Role</label>
+        <select name="role" class="form-input" required>
+            <option value="">-- select role --</option>
+            <option>Doctor</option>
+            <option>Nurse</option>
+            <option>Admin</option>
+            <option>Technician</option>
+        </select>
+
+        <label>Pager Number</label>
+        <input type="text" name="pager" class="form-input">
+
+        <label>License Number</label>
+        <input type="text" name="licenseNo" class="form-input">
+
+        <button type="submit" class="button-green">Add Employee</button>
+        <a href="/employees" class="button-grey">Cancel</a>
+
+    </form>
+</div>
+
+<style>
+    .form-input {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 15px;
+        border-radius: 4px;
+        border: 1px solid #ccc;
+    }
+    .button-green {
+        padding: 10px 20px;
+        background: #28a745;
+        border: none;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 15px;
+        text-decoration: none;
+    }
+    .button-grey {
+        margin-left: 10px;
+        padding: 10px 20px;
+        background: #6c757d;
+        color: white;
+        border-radius: 4px;
+        text-decoration: none;
+    }
+</style>
+
+{% endblock %}
