@@ -259,9 +259,50 @@ def encounter_details(encounter_id):
         return jsonify({'error': str(e)}), 500
 
 #place holder
-@app.route('/add-encounter', methods=['GET', 'POST'])
-def add_encounter():
-    return render_template('placeholder.html', page_name='Add Encounter')
+@app.route('/add-encounters', methods=['GET', 'POST'])
+def add_encounters():
+    if request.method == 'POST':
+        try:
+            patient_id = request.form.get('patientID')
+            arrival_mode = request.form.get('arrivalMode')
+            status = request.form.get('status')
+            triage_level = request.form.get('triageLevel')
+
+            # basic validation (in case someone bypasses the front-end)
+            if not (patient_id and arrival_mode and status and triage_level):
+                flash('Please select a patient and complete all fields.', 'danger')
+                patients = Patient.query.order_by(Patient.patientID).all()
+                return render_template('add_encounters.html',
+                                       page_name='Add Encounter',
+                                       patients=patients)
+
+            new_encounter = Encounter(
+                encounterID=generate_encounter_id(),
+                patientID=patient_id,
+                triageLevel=triage_level,
+                checkInTime=datetime.now(),
+                encounterStatus=status,
+                arrivalMode=arrival_mode
+            )
+
+            db.session.add(new_encounter)
+            db.session.commit()
+            flash('Encounter created successfully.', 'success')
+            return redirect(url_for('encounters'))
+
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error creating encounter: {str(e)}', 'danger')
+            patients = Patient.query.order_by(Patient.patientID).all()
+            return render_template('add_encounters.html',
+                                   page_name='Add Encounter',
+                                   patients=patients)
+
+    # GET: show form
+    patients = Patient.query.order_by(Patient.patientID).all()
+    return render_template('add_encounters.html',
+                           page_name='Add Encounter',
+                           patients=patients)
 
 # more placeholders
 @app.route('/rooms')
