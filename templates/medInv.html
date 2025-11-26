@@ -1,0 +1,207 @@
+{% extends 'base.html' %} {% block content %}
+
+<div class="window">
+    <div class="window-header">
+        <h3>Medicine Inventory</h3>
+        <div class="window-controls">
+            <button onclick="openForm()">Add Medicine</button>
+        </div>
+    </div>
+    <div class="window-content">
+        <!--drpp down to filter encounter by status, calls filterEncounters() on change -->
+        <div class="filter-container">
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchMedicine()"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
+        </div>
+        <!--list of medicine if filled using jinja -->
+        <div id="medInventoryList">
+            {% if medInv %} {% for medicine in medInv %}
+            <!--is a list item that uses it's id to select encounter -->
+            <div class="list-item" id="medInv-{{ medicine.dispByEmployeeID }}">
+                <div>
+                    <!--this is what the item looks like on the list, strong means the big bold text -->
+                    <strong>{{ medicine.medName}}</strong>
+                </div>
+                <div class="list-button">
+                    <!-- plus button to add new encounter -->
+                    <button onclick="window.location.href='/generate-medDisp'">
+                        Dispense Medicine
+                    </button>
+                </div>
+
+                <!--this is the subtext -->
+                <div class="list-item-text">
+                    Strength: {{ medicine.strength }} | Dosage Form: {{
+                    medicine.dosageForm }} | Expiry: {{medicine.expiry}} | Cost:
+                    ${{medicine.cost}}
+                </div>
+                <div class="list-item-text">Amount: {{medicine.amount}}</div>
+            </div>
+            <!--if there are no medicine then it shows this -->
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No medicine found
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- this is the form popup -->
+<div class="form-popup" id="medicineForm">
+    <form method="POST" action="/add-medicine" class="form-container">
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Medicine Name <span style="color: red">*</span></label
+            >
+            <input
+                type="text"
+                name="medName"
+                required
+                maxlength="100"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Strength<span style="color: red">*</span></label
+            >
+            <input
+                type="number"
+                name="strength"
+                required
+                min="0"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Dosage Form <span style="color: red">*</span></label
+            >
+            <select
+                name="dosageForm"
+                required
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            >
+                <option value="">-- Select --</option>
+                <option value="Pill">Pill</option>
+                <option value="Liquid">Liquid</option>
+                <option value="IV">IV</option>
+            </select>
+        </div>
+
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Cost <span style="color: red">*</span></label
+            >
+            <input
+                type="number"
+                name="cost"
+                required
+                min="0"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Expiry</label
+            >
+            <input
+                type="date"
+                name="expiry"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Amount<span style="color: red">*</span></label
+            >
+            <input
+                type="number"
+                name="amount"
+                required
+                min="0"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div class="window-controls">
+            <button type="submit" style="background: #e67e22">Submit</button>
+            <button onclick="closeForm()">Close</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    function searchMedicine() {
+        //search medicine
+        const searchValue = document
+            .getElementById("searchInput")
+            .value.toLowerCase();
+        const items = document.querySelectorAll(".list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchValue)) {
+                item.style.display = "block";
+            } else {
+                item.style.display = "none";
+            }
+        });
+    }
+
+    function openForm() {
+        document.getElementById("medicineForm").style.display = "flex"; // Show the form
+    }
+
+    function closeForm() {
+        document.getElementById("medicineForm").style.display = "none"; // Hide the form
+    }
+</script>
+
+{% endblock %}

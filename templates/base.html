@@ -150,6 +150,22 @@
                 color: white;
             }
 
+            .list-button {
+                gap: 5px;
+                float: right;
+                transform: translateY(-20%);
+            }
+
+            .list-button button {
+                background-color: #7f8c8d;
+                border: none;
+                color: white;
+                padding: 5px 10px;
+                border-radius: 3px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
             /* flash messages appear in top right corner*/
             .flash-messages {
                 position: fixed;
@@ -177,6 +193,41 @@
                 /*red alert*/
                 background-color: #e74c3c;
                 color: white;
+            }
+
+            /* popup form that is hidden by default */
+            .form-popup {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background-color: rgba(0, 0, 0, 0.4);
+                justify-content: center;
+                align-items: center;
+                z-index: 2000;
+            }
+
+            /* styles for the form container within the popup */
+            .form-container {
+                background-color: white;
+                width: 80%;
+                max-width: 500px;
+                padding: 20px;
+                border-radius: 8px;
+                border: 1px solid #bdc3c7;
+                box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+                font-family: Arial, sans-serif;
+            }
+
+            /*styles for the other stuff in the popup*/
+            .form-container input,
+            .form-container select,
+            .form-container textarea {
+                width: 100%;
+                padding: 10px;
+                margin-bottom: 12px;
+                border: 1px solid #bdc3c7;
+                border-radius: 5px;
+                font-size: 14px;
             }
         </style>
     </head>
