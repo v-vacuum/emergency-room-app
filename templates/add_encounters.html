@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="window-header">
+    <h3>Encounters</h3>
+    <div class="window-controls">
+        <button 
+            type="button"
+            onclick="window.location.href='/encounters/new'">
+            +
+        </button>
+    </div>
+</div>
+
+<h1>Add Encounter</h1>
+
+<!-- Step 1: Choose patient by ID or Name -->
+<section style="margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 6px;">
+    <h2 style="font-size: 1.2rem; margin-bottom: 10px;">Step 1: Select Patient</h2>
+
+    <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+        <!-- Search by Patient ID -->
+        <div style="flex: 1; min-width: 250px;">
+            <label for="searchById"><strong>Search by Patient ID</strong></label><br>
+            <input type="text" id="searchById"
+                   placeholder="e.g., P-123456789"
+                   style="width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px; border: 1px solid #ccc;">
+            <button type="button" id="useIdButton"
+                    style="margin-top: 8px; padding: 6px 12px; border-radius: 4px;
+                           border: none; background: #007bff; color: white; cursor: pointer;">
+                Use this Patient ID
+            </button>
+        </div>
+
+        <!-- Search by Patient Name -->
+        <div style="flex: 1; min-width: 250px;">
+            <label for="searchByName"><strong>Search by Patient Name</strong></label><br>
+            <input type="text" id="searchByName"
+                   placeholder="e.g., John Smith"
+                   style="width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px; border: 1px solid #ccc;">
+            <button type="button" id="useNameButton"
+                    style="margin-top: 8px; padding: 6px 12px; border-radius: 4px;
+                           border: none; background: #007bff; color: white; cursor: pointer;">
+                Search Name
+            </button>
+        </div>
+    </div>
+
+    <!-- Display selected patient info -->
+    <div id="selectedPatientBox"
+         style="margin-top: 15px; padding: 10px; border-radius: 4px; background: #f8f9fa; display: none;">
+        <strong>Selected Patient:</strong>
+        <div id="selectedPatientText"></div>
+    </div>
+</section>
+
+<!-- Step 2: Encounter Details Form -->
+<form id="encounterForm" method="post" style="margin-top: 20px; max-width: 500px;">
+
+    <!-- Hidden field that actually gets submitted -->
+    <input type="hidden" name="patientID" id="patientID">
+
+    <!-- Show patientID at top once selected -->
+    <div id="patientIdDisplay" style="display: none; margin-bottom: 15px;">
+        <label><strong>Patient ID:</strong></label>
+        <div id="patientIdValue"
+             style="padding: 8px; border-radius: 4px; border: 1px solid #ccc; background: #f0f0f0;"></div>
+    </div>
+
+    <!-- Arrival Mode dropdown -->
+    <div style="margin-bottom: 10px;">
+        <label for="arrivalMode">Arrival Mode:</label><br>
+        <select name="arrivalMode" id="arrivalMode" required
+                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+            <option value="">-- choose arrival mode --</option>
+            <option value="walkIn">Walk-In</option>
+            <option value="ambulance">Ambulance</option>
+            <option value="transfer">Transfer</option>
+        </select>
+    </div>
+
+    <!-- Status dropdown -->
+    <div style="margin-bottom: 10px;">
+        <label for="status">Status:</label><br>
+        <select name="status" id="status" required
+                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+            <option value="">-- choose status --</option>
+            <option value="checkedIn">Checked In</option>
+            <option value="waiting">Waiting</option>
+            <option value="seen">Seen</option>
+            <option value="discharged">Discharged</option>
+        </select>
+    </div>
+
+    <!-- Triage Level dropdown -->
+    <div style="margin-bottom: 10px;">
+        <label for="triageLevel">Triage Level:</label><br>
+        <select name="triageLevel" id="triageLevel" required
+                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+            <option value="">-- select triage level --</option>
+            <option value="1">1 (highest urgency)</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5 (lowest urgency)</option>
+        </select>
+    </div>
+
+    <!-- Review / Confirm button (opens popup) -->
+    <button type="button" id="reviewButton"
+            style="margin-top: 10px; padding: 10px 20px; background: #007bff; color: white;
+                   border: none; border-radius: 4px; cursor: pointer;">
+        Review & Confirm
+    </button>
+</form>
+
+<!-- Confirmation Popup (Modal) -->
+<div id="confirmModal"
+     style="position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            display: none; align-items: center; justify-content: center; z-index: 1000;">
+    <div style="background: white; padding: 20px; border-radius: 8px; width: 400px; position: relative;">
+        <!-- Edit (top left) -->
+        <button type="button" id="editButton"
+                style="position: absolute; top: 10px; left: 10px; border: none;
+                       background: transparent; color: #007bff; cursor: pointer; font-weight: bold;">
+            Edit
+        </button>
+        <!-- Confirm (top right) -->
+        <button type="button" id="confirmButton"
+                style="position: absolute; top: 10px; right: 10px; border: none;
+                       background: #28a745; color: white; padding: 5px 10px;
+                       border-radius: 4px; cursor: pointer; font-weight: bold;">
+            Confirm
+        </button>
+
+        <h2 style="text-align: center; margin-top: 30px;">Confirm Encounter Details</h2>
+        <div id="confirmContent" style="margin-top: 15px; line-height: 1.5;"></div>
+    </div>
+</div>
+
+<script>
+    // All patients passed in from Flask
+    const patients = JSON.parse('{{ patients | tojson | safe }}');
+
+    const searchByIdInput = document.getElementById('searchById');
+    const searchByNameInput = document.getElementById('searchByName');
+    const useIdButton = document.getElementById('useIdButton');
+    const useNameButton = document.getElementById('useNameButton');
+    const patientIdHidden = document.getElementById('patientID');
+    const selectedPatientBox = document.getElementById('selectedPatientBox');
+    const selectedPatientText = document.getElementById('selectedPatientText');
+    const patientIdDisplay = document.getElementById('patientIdDisplay');
+    const patientIdValue = document.getElementById('patientIdValue');
+    const reviewButton = document.getElementById('reviewButton');
+    const confirmModal = document.getElementById('confirmModal');
+    const confirmContent = document.getElementById('confirmContent');
+    const editButton = document.getElementById('editButton');
+    const confirmButton = document.getElementById('confirmButton');
+    const encounterForm = document.getElementById('encounterForm');
+
+    function setSelectedPatient(patient) {
+        if (!patient) {
+            alert('No matching patient found.');
+            return;
+        }
+
+        // Set hidden patientID field
+        patientIdHidden.value = patient.patientID;
+
+        // Show selected patient info
+        const fullName = [patient.firstName, patient.middleName, patient.lastName]
+            .filter(Boolean)
+            .join(' ');
+
+        selectedPatientText.textContent =
+            `ID: ${patient.patientID} | Name: ${fullName}`;
+        selectedPatientBox.style.display = 'block';
+
+        // Show patient ID at top of form
+        patientIdValue.textContent = patient.patientID;
+        patientIdDisplay.style.display = 'block';
+    }
+
+    // Search by Patient ID (exact match)
+    useIdButton.addEventListener('click', () => {
+        const query = searchByIdInput.value.trim();
+        if (!query) {
+            alert('Please enter a Patient ID.');
+            return;
+        }
+        const match = patients.find(p => p.patientID === query);
+        setSelectedPatient(match);
+    });
+
+    // Search by Patient Name (simple contains match "first last")
+    useNameButton.addEventListener('click', () => {
+        const query = searchByNameInput.value.trim().toLowerCase();
+        if (!query) {
+            alert('Please enter a patient name.');
+            return;
+        }
+
+        const match = patients.find(p => {
+            const fullName = [p.firstName, p.middleName, p.lastName]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            return fullName.includes(query);
+        });
+
+        setSelectedPatient(match);
+    });
+
+    // Open confirmation modal
+    reviewButton.addEventListener('click', () => {
+        const patientID = patientIdHidden.value;
+        const arrivalMode = document.getElementById('arrivalMode').value;
+        const status = document.getElementById('status').value;
+        const triageLevel = document.getElementById('triageLevel').value;
+
+        if (!patientID) {
+            alert('Please select a patient first.');
+            return;
+        }
+        if (!arrivalMode || !status || !triageLevel) {
+            alert('Please fill in all encounter fields.');
+            return;
+        }
+
+        confirmContent.innerHTML = `
+            <p><strong>Patient ID:</strong> ${patientID}</p>
+            <p><strong>Arrival Mode:</strong> ${arrivalMode}</p>
+            <p><strong>Status:</strong> ${status}</p>
+            <p><strong>Triage Level:</strong> ${triageLevel}</p>
+            <p><em>Check-in time will be set to the current time when you confirm.</em></p>
+        `;
+
+        confirmModal.style.display = 'flex';
+    });
+
+    // Edit = close popup, go back to form
+    editButton.addEventListener('click', () => {
+        confirmModal.style.display = 'none';
+    });
+
+    // Confirm = actually submit form
+    confirmButton.addEventListener('click', () => {
+        confirmModal.style.display = 'none';
+        encounterForm.submit();
+    });
+</script>
+{% endblock %}
