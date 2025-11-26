@@ -1,253 +1,282 @@
 {% extends "base.html" %}
-
 {% block content %}
 
-<div class="window-header">
-    <h3>Encounters</h3>
-    <div class="window-controls">
-        <button 
-            type="button"
-            onclick="window.location.href='/encounters/new'">
-            +
-        </button>
+<style>
+    /* optional but nice: highlight selected patient row */
+    .patient-row {
+        cursor: pointer;
+    }
+    .patient-row:hover {
+        background-color: #f8f9fa;
+    }
+    .patient-row.selected-row {
+        background-color: #e67e22;
+        color: white;
+    }
+</style>
+
+<div style="max-width: 900px; margin: 0 auto; padding: 20px;">
+    <h1>Add Encounter</h1>
+
+    <!-- Selected Patient Summary + Details -->
+    <div style="margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 6px;">
+        <strong>Selected Patient:</strong>
+        <span id="selected-patient-text">None selected</span>
+
+        <div id="selected-patient-details" style="margin-top: 15px;">
+            <p style="color: #7f8c8d; margin: 0;">
+                Select a patient from the popup to view details.
+            </p>
+        </div>
     </div>
+
+    <!-- Encounter Form (styled similar to add_patient) -->
+    <form method="POST" action="{{ url_for('add_encounters') }}" style="max-width: 600px; margin: 20px 0;">
+        <!-- Hidden field that will be filled when a patient is chosen -->
+        <input type="hidden" name="patientID" id="patientID">
+
+        <div style="margin-bottom: 15px;">
+            <label for="arrivalMode" style="display: block; margin-bottom: 5px; font-weight: bold;">
+                Arrival Mode
+            </label>
+            <select name="arrivalMode" id="arrivalMode" required
+                    style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
+                <option value="">-- choose arrival mode --</option>
+                <option value="walk in">Walk-in</option>
+                <option value="ambulance">Ambulance</option>
+                <option value="transfer">Transfer</option>
+            </select>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="status" style="display: block; margin-bottom: 5px; font-weight: bold;">
+                Status
+            </label>
+            <select name="status" id="status" required
+                    style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
+                <option value="">-- choose status --</option>
+                <option value="checked in">Checked In</option>
+                <option value="waiting">Waiting</option>
+                <option value="seen">Seen</option>
+                <option value="discharge">Discharged</option>
+            </select>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="triageLevel" style="display: block; margin-bottom: 5px; font-weight: bold;">
+                Triage Level
+            </label>
+            <select name="triageLevel" id="triageLevel" required
+                    style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;">
+                <option value="">-- select triage level --</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+            </select>
+        </div>
+
+        <button
+            type="submit"
+            id="submit-btn"
+            style="
+                padding: 10px 20px;
+                background: #28a745;
+                color: white;
+                border: none;
+                border-radius: 3px;
+                cursor: pointer;
+                font-size: 16px;
+                opacity: 0.6;
+            "
+            disabled
+        >
+            Save &amp; Continue
+        </button>
+    </form>
 </div>
 
-<h1>Add Encounter</h1>
-
-<!-- Step 1: Choose patient by ID or Name -->
-<section style="margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 6px;">
-    <h2 style="font-size: 1.2rem; margin-bottom: 10px;">Step 1: Select Patient</h2>
-
-    <div style="display: flex; gap: 20px; flex-wrap: wrap;">
-        <!-- Search by Patient ID -->
-        <div style="flex: 1; min-width: 250px;">
-            <label for="searchById"><strong>Search by Patient ID</strong></label><br>
-            <input type="text" id="searchById"
-                   placeholder="e.g., P-123456789"
-                   style="width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px; border: 1px solid #ccc;">
-            <button type="button" id="useIdButton"
-                    style="margin-top: 8px; padding: 6px 12px; border-radius: 4px;
-                           border: none; background: #007bff; color: white; cursor: pointer;">
-                Use this Patient ID
-            </button>
-        </div>
-
-        <!-- Search by Patient Name -->
-        <div style="flex: 1; min-width: 250px;">
-            <label for="searchByName"><strong>Search by Patient Name</strong></label><br>
-            <input type="text" id="searchByName"
-                   placeholder="e.g., John Smith"
-                   style="width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px; border: 1px solid #ccc;">
-            <button type="button" id="useNameButton"
-                    style="margin-top: 8px; padding: 6px 12px; border-radius: 4px;
-                           border: none; background: #007bff; color: white; cursor: pointer;">
-                Search Name
-            </button>
-        </div>
-    </div>
-
-    <!-- Display selected patient info -->
-    <div id="selectedPatientBox"
-         style="margin-top: 15px; padding: 10px; border-radius: 4px; background: #f8f9fa; display: none;">
-        <strong>Selected Patient:</strong>
-        <div id="selectedPatientText"></div>
-    </div>
-</section>
-
-<!-- Step 2: Encounter Details Form -->
-<form id="encounterForm" method="post" style="margin-top: 20px; max-width: 500px;">
-
-    <!-- Hidden field that actually gets submitted -->
-    <input type="hidden" name="patientID" id="patientID">
-
-    <!-- Show patientID at top once selected -->
-    <div id="patientIdDisplay" style="display: none; margin-bottom: 15px;">
-        <label><strong>Patient ID:</strong></label>
-        <div id="patientIdValue"
-             style="padding: 8px; border-radius: 4px; border: 1px solid #ccc; background: #f0f0f0;"></div>
-    </div>
-
-    <!-- Arrival Mode dropdown -->
-    <div style="margin-bottom: 10px;">
-        <label for="arrivalMode">Arrival Mode:</label><br>
-        <select name="arrivalMode" id="arrivalMode" required
-                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
-            <option value="">-- choose arrival mode --</option>
-            <option value="walkIn">Walk-In</option>
-            <option value="ambulance">Ambulance</option>
-            <option value="transfer">Transfer</option>
-        </select>
-    </div>
-
-    <!-- Status dropdown -->
-    <div style="margin-bottom: 10px;">
-        <label for="status">Status:</label><br>
-        <select name="status" id="status" required
-                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
-            <option value="">-- choose status --</option>
-            <option value="checkedIn">Checked In</option>
-            <option value="waiting">Waiting</option>
-            <option value="seen">Seen</option>
-            <option value="discharged">Discharged</option>
-        </select>
-    </div>
-
-    <!-- Triage Level dropdown -->
-    <div style="margin-bottom: 10px;">
-        <label for="triageLevel">Triage Level:</label><br>
-        <select name="triageLevel" id="triageLevel" required
-                style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
-            <option value="">-- select triage level --</option>
-            <option value="1">1 (highest urgency)</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5 (lowest urgency)</option>
-        </select>
-    </div>
-
-    <!-- Review / Confirm button (opens popup) -->
-    <button type="button" id="reviewButton"
-            style="margin-top: 10px; padding: 10px 20px; background: #007bff; color: white;
-                   border: none; border-radius: 4px; cursor: pointer;">
-        Review & Confirm
-    </button>
-</form>
-
-<!-- Confirmation Popup (Modal) -->
-<div id="confirmModal"
+<!-- Patient Picker Modal -->
+<div id="patientModal"
      style="position: fixed; inset: 0; background: rgba(0,0,0,0.5);
-            display: none; align-items: center; justify-content: center; z-index: 1000;">
-    <div style="background: white; padding: 20px; border-radius: 8px; width: 400px; position: relative;">
-        <!-- Edit (top left) -->
-        <button type="button" id="editButton"
-                style="position: absolute; top: 10px; left: 10px; border: none;
-                       background: transparent; color: #007bff; cursor: pointer; font-weight: bold;">
-            Edit
-        </button>
-        <!-- Confirm (top right) -->
-        <button type="button" id="confirmButton"
-                style="position: absolute; top: 10px; right: 10px; border: none;
-                       background: #28a745; color: white; padding: 5px 10px;
-                       border-radius: 4px; cursor: pointer; font-weight: bold;">
-            Confirm
-        </button>
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999;">
+    <div style="background: #fff; width: 70%; max-height: 80vh; border-radius: 8px;
+                padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); overflow-y: auto;">
+        <h2>Select a Patient</h2>
 
-        <h2 style="text-align: center; margin-top: 30px;">Confirm Encounter Details</h2>
-        <div id="confirmContent" style="margin-top: 15px; line-height: 1.5;"></div>
+        <div style="display: flex; gap: 20px; margin-bottom: 15px;">
+            <div style="flex: 1;">
+                <label for="searchPatientId"><strong>Search by Patient ID</strong></label>
+                <input id="searchPatientId" type="text"
+                       placeholder="e.g., 123456789"
+                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+            </div>
+            <div style="flex: 1;">
+                <label for="searchPatientName"><strong>Search by Patient Name</strong></label>
+                <input id="searchPatientName" type="text"
+                       placeholder="e.g., John Smith"
+                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+            </div>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Patient ID</th>
+                    <th style="text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Name</th>
+                </tr>
+            </thead>
+            <tbody id="patientTableBody">
+                {% for p in patients %}
+                <tr
+                    class="patient-row"
+                    data-patient-id="{{ p.patientID }}"
+                    data-first-name="{{ p.firstName }}"
+                    data-middle-name="{{ p.middleName or '' }}"
+                    data-last-name="{{ p.lastName }}"
+                    data-dob="{{ p.dob }}"
+                    data-sex="{{ p.sex }}"
+                    data-address="{{ p.address or '' }}"
+                    data-phone-number="{{ p.phoneNumber or '' }}"
+                    data-health-care-no="{{ p.healthCareNo or '' }}"
+                    data-med-history="{{ p.medHistory or '' }}"
+                >
+                    <td style="padding: 6px; border-bottom: 1px solid #eee;">{{ p.patientID }}</td>
+                    <td style="padding: 6px; border-bottom: 1px solid #eee;">
+                        {{ p.lastName }}, {{ p.firstName }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 
 <script>
-    // All patients passed in from Flask
-    const patients = JSON.parse('{{ patients | tojson | safe }}');
+    const modal = document.getElementById('patientModal');
+    const searchIdInput = document.getElementById('searchPatientId');
+    const searchNameInput = document.getElementById('searchPatientName');
+    const tableBody = document.getElementById('patientTableBody');
+    const selectedPatientText = document.getElementById('selected-patient-text');
+    const selectedPatientDetails = document.getElementById('selected-patient-details');
+    const hiddenPatientId = document.getElementById('patientID');
+    const submitBtn = document.getElementById('submit-btn');
 
-    const searchByIdInput = document.getElementById('searchById');
-    const searchByNameInput = document.getElementById('searchByName');
-    const useIdButton = document.getElementById('useIdButton');
-    const useNameButton = document.getElementById('useNameButton');
-    const patientIdHidden = document.getElementById('patientID');
-    const selectedPatientBox = document.getElementById('selectedPatientBox');
-    const selectedPatientText = document.getElementById('selectedPatientText');
-    const patientIdDisplay = document.getElementById('patientIdDisplay');
-    const patientIdValue = document.getElementById('patientIdValue');
-    const reviewButton = document.getElementById('reviewButton');
-    const confirmModal = document.getElementById('confirmModal');
-    const confirmContent = document.getElementById('confirmContent');
-    const editButton = document.getElementById('editButton');
-    const confirmButton = document.getElementById('confirmButton');
-    const encounterForm = document.getElementById('encounterForm');
+    const arrivalSelect = document.getElementById('arrivalMode');
+    const statusSelect = document.getElementById('status');
+    const triageSelect = document.getElementById('triageLevel');
 
-    function setSelectedPatient(patient) {
-        if (!patient) {
-            alert('No matching patient found.');
-            return;
-        }
+    function updateSubmitState() {
+        const hasPatient = !!hiddenPatientId.value;
+        const hasArrival = arrivalSelect.value !== '';
+        const hasStatus = statusSelect.value !== '';
+        const hasTriage = triageSelect.value !== '';
 
-        // Set hidden patientID field
-        patientIdHidden.value = patient.patientID;
-
-        // Show selected patient info
-        const fullName = [patient.firstName, patient.middleName, patient.lastName]
-            .filter(Boolean)
-            .join(' ');
-
-        selectedPatientText.textContent =
-            `ID: ${patient.patientID} | Name: ${fullName}`;
-        selectedPatientBox.style.display = 'block';
-
-        // Show patient ID at top of form
-        patientIdValue.textContent = patient.patientID;
-        patientIdDisplay.style.display = 'block';
+        const enabled = hasPatient && hasArrival && hasStatus && hasTriage;
+        submitBtn.disabled = !enabled;
+        submitBtn.style.opacity = enabled ? '1' : '0.6';
     }
 
-    // Search by Patient ID (exact match)
-    useIdButton.addEventListener('click', () => {
-        const query = searchByIdInput.value.trim();
-        if (!query) {
-            alert('Please enter a Patient ID.');
-            return;
-        }
-        const match = patients.find(p => p.patientID === query);
-        setSelectedPatient(match);
-    });
+    // Show modal immediately
+    modal.style.display = 'flex';
 
-    // Search by Patient Name (simple contains match "first last")
-    useNameButton.addEventListener('click', () => {
-        const query = searchByNameInput.value.trim().toLowerCase();
-        if (!query) {
-            alert('Please enter a patient name.');
-            return;
-        }
+    // Filter patients
+    function filterPatients() {
+        const idFilter = searchIdInput.value.toLowerCase();
+        const nameFilter = searchNameInput.value.toLowerCase();
 
-        const match = patients.find(p => {
-            const fullName = [p.firstName, p.middleName, p.lastName]
-                .filter(Boolean)
-                .join(' ')
-                .toLowerCase();
-            return fullName.includes(query);
+        const rows = tableBody.querySelectorAll('tr');
+        rows.forEach(row => {
+            const pid = row.dataset.patientId.toLowerCase();
+            const fullName = (row.dataset.firstName + ' ' +
+                              row.dataset.middleName + ' ' +
+                              row.dataset.lastName).toLowerCase();
+
+            const matchesId = !idFilter || pid.includes(idFilter);
+            const matchesName = !nameFilter || fullName.includes(nameFilter);
+
+            row.style.display = (matchesId && matchesName) ? '' : 'none';
         });
+    }
 
-        setSelectedPatient(match);
-    });
+    searchIdInput.addEventListener('input', filterPatients);
+    searchNameInput.addEventListener('input', filterPatients);
 
-    // Open confirmation modal
-    reviewButton.addEventListener('click', () => {
-        const patientID = patientIdHidden.value;
-        const arrivalMode = document.getElementById('arrivalMode').value;
-        const status = document.getElementById('status').value;
-        const triageLevel = document.getElementById('triageLevel').value;
+    // Click anywhere on row to select patient
+    tableBody.addEventListener('click', function (event) {
+        const row = event.target.closest('tr');
+        if (!row) return;
 
-        if (!patientID) {
-            alert('Please select a patient first.');
-            return;
-        }
-        if (!arrivalMode || !status || !triageLevel) {
-            alert('Please fill in all encounter fields.');
-            return;
-        }
+        // highlight selected row
+        tableBody.querySelectorAll('.patient-row').forEach(r => r.classList.remove('selected-row'));
+        row.classList.add('selected-row');
 
-        confirmContent.innerHTML = `
-            <p><strong>Patient ID:</strong> ${patientID}</p>
-            <p><strong>Arrival Mode:</strong> ${arrivalMode}</p>
-            <p><strong>Status:</strong> ${status}</p>
-            <p><strong>Triage Level:</strong> ${triageLevel}</p>
-            <p><em>Check-in time will be set to the current time when you confirm.</em></p>
+        const pid = row.dataset.patientId;
+        const firstName = row.dataset.firstName || '';
+        const middleName = row.dataset.middleName || '';
+        const lastName = row.dataset.lastName || '';
+        const dob = row.dataset.dob || 'N/A';
+        const sex = row.dataset.sex || 'N/A';
+        const address = row.dataset.address || 'N/A';
+        const phoneNumber = row.dataset.phoneNumber || 'N/A';
+        const healthCareNo = row.dataset.healthCareNo || 'N/A';
+        const medHistory = row.dataset.medHistory || 'None recorded';
+
+        // Fill hidden field + top text
+        hiddenPatientId.value = pid;
+        selectedPatientText.textContent =
+            pid + ' - ' + firstName + ' ' + (middleName ? middleName + ' ' : '') + lastName;
+
+        // Build details table
+        selectedPatientDetails.innerHTML = `
+            <h2 style="margin: 15px 0; color: #2c3e50; font-size: 1.1rem;">Patient Details</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold; width: 35%;">Patient ID:</td>
+                    <td style="padding: 8px;">${pid}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Full Name:</td>
+                    <td style="padding: 8px;">${firstName} ${middleName} ${lastName}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Date of Birth:</td>
+                    <td style="padding: 8px;">${dob}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Sex:</td>
+                    <td style="padding: 8px;">${sex}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Address:</td>
+                    <td style="padding: 8px;">${address}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Phone Number:</td>
+                    <td style="padding: 8px;">${phoneNumber}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold;">Health Care No:</td>
+                    <td style="padding: 8px;">${healthCareNo}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 8px; font-weight: bold; vertical-align: top;">Medical History:</td>
+                    <td style="padding: 8px;">${medHistory}</td>
+                </tr>
+            </table>
         `;
 
-        confirmModal.style.display = 'flex';
+        // Enable / highlight Save & Continue if other fields are filled
+        modal.style.display = 'none';
+        updateSubmitState();
     });
 
-    // Edit = close popup, go back to form
-    editButton.addEventListener('click', () => {
-        confirmModal.style.display = 'none';
-    });
-
-    // Confirm = actually submit form
-    confirmButton.addEventListener('click', () => {
-        confirmModal.style.display = 'none';
-        encounterForm.submit();
-    });
+    // Update button state when selects change
+    arrivalSelect.addEventListener('change', updateSubmitState);
+    statusSelect.addEventListener('change', updateSubmitState);
+    triageSelect.addEventListener('change', updateSubmitState);
 </script>
+
 {% endblock %}

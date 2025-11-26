@@ -5,7 +5,7 @@
         <h3>Encounters</h3>
         <div class="window-controls">
             <!-- plus button to add new encounter -->
-            <button onclick="window.location.href='/add-encounter'">+</button>
+            <button onclick="window.location.href='{{ url_for('add_encounters') }}'">+</button>
         </div>
     </div>
     <div class="window-content">
@@ -21,7 +21,7 @@
         <!--list of encounters if filled using jinja -->
         <div id="encountersList">
             {% if encounters %} {% for encounter in encounters %}
-            <!--is a list item that uses it's id to select encounter -->
+            <!--is a list item that uses it's d to select encounter -->
             <div
                 class="list-item"
                 onclick="selectEncounter('{{ encounter.encounterID }}')"
