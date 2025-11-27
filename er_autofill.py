@@ -1,76 +1,80 @@
-# er_autofill.py
-#
-# Fill the CPSC 471 ER database with valid demo data.
-# - Uses only values that respect your real MySQL schema (from er_dump.sql)
-# - Clears all tables first (A-1 behavior)
-# - Inserts in FK-safe order
-# - Uses exact table names (patient, encounter, billingInvoice, ERHandoff, etc.)
-#
-# REQUIREMENTS:
-#   pip install mysql-connector-python python-dotenv Faker
-#
-# .env should contain (already used in your other scripts):
-#   MYSQL_HOST=127.0.0.1
-#   MYSQL_PORT=3306
-#   MYSQL_DB=er
-#   MYSQL_USER=...
-#   MYSQL_PASSWORD=...
-
+# er_autofill.py  (updated for final ER schema)
 import os
 import random
+import re
+import sys
 from datetime import datetime, timedelta, date
+from typing import Dict, List, Tuple, Optional
 
 from dotenv import load_dotenv
 import mysql.connector
 from faker import Faker
+import string
 
 fake = Faker()
 random.seed(42)
 
 # -----------------------------
-# CONFIG: how many rows to create
+# CONFIG: target rows per table
 # -----------------------------
-N_PATIENTS = 60
-N_EMPLOYEES = 25
-N_AMBULANCES = 20
-N_ENCOUNTERS = 150
-N_ROOMS = 40
-N_INSURANCES = 60
-N_BILLING = 120
-N_ERHANDOFF = 80
-N_DELIVERS = 60
-N_EMERGENCY_CONTACTS = 80
-N_MEDINV = 25
-N_MEDDISP = 25      # at most #employees
-N_PRESCRIPTIONS = 120
-N_TREATED = 120
-N_TRIAGED = 120
-N_RESULTSIN = 120
-N_INVOICE_ADJ = 60
-N_GENERATES = 120
+ROW_TARGETS = {
+    "patient": 60,
+    "employee": 25,
+    "encounter": 150,
+    "room": 80,
+    "ambulance": 20,
+    "insurance": 60,
+    "billinginvoice": 120,
+    "emergencycontact": 80,
+    "erhandoff": 80,
+    "medinv": 60,
+    "meddisp": 60,
+    "invoiceadjustment": 60,
+    "delivers": 60,
+    "resultsin": 60,
+    "prescribedbydoc": 60,
+    "treatedbydoc": 60,
+    "triagedbynurse": 60,
+}
 
-# Fraction of encounters that get assigned to rooms (occupied)
-ROOM_OCCUPANCY_RATE = 0.35  # ~35% of encounters get rooms
+UPSERT_MODE = "update"   # "skip" | "update" | "error"
+NULL_RATE = 0.05         # chance to leave nullable column as NULL
 
-# Insurance companies list (from your notes)
 INSURANCE_COMPANIES = [
     "Manulife Financial Corporation",
     "Great-West Lifeco",
     "Desjardins Group",
     "Sun Life Financial Inc.",
     "Fairfax Financial Holdings Limited",
-    "iA Financial Group (Industrial Alliance)",
+    "iA Financial Group",
     "Canada Life Assurance Company",
     "Intact Financial Corporation",
     "Aviva Canada Inc.",
     "The Co-operators",
 ]
 
-# -----------------------------
-# DB CONNECTION
-# -----------------------------
+COMMON_MEDICATIONS = [
+    "Acetaminophen",
+    "Ibuprofen",
+    "Amoxicillin",
+    "Metformin",
+    "Amlodipine",
+    "Lisinopril",
+    "Atorvastatin",
+    "Omeprazole",
+    "Salbutamol",
+]
 
-def get_connection():
+STRENGTH_CHOICES = [50, 75, 100, 250, 500]
+DOSAGE_FORMS = ["Pill", "Liquid", "IV"]
+
+PLATE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+
+# -----------------------------
+# DB connection
+# -----------------------------
+def connect():
     load_dotenv()
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST", "127.0.0.1"),
@@ -81,15 +85,155 @@ def get_connection():
         auth_plugin="mysql_native_password",
     )
 
-# -----------------------------
-# Helpers
-# -----------------------------
 
-def random_date_between(start: date, end: date) -> date:
-    days = (end - start).days
-    return start + timedelta(days=random.randint(0, max(days, 0)))
+# -----------------------------
+# Schema helpers
+# -----------------------------
+def get_tables(conn) -> List[str]:
+    with conn.cursor() as cur:
+        cur.execute("SHOW TABLES;")
+        return [r[0] for r in cur.fetchall()]
 
-def random_past_datetime(days_back: int = 365) -> datetime:
+
+def get_columns(conn, schema: str, table: str):
+    sql = """
+    SELECT COLUMN_NAME, COLUMN_TYPE, DATA_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA=%s AND TABLE_NAME=%s
+    ORDER BY ORDINAL_POSITION;
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql, (schema, table))
+        return cur.fetchall()
+
+
+def get_pk(conn, schema: str, table: str) -> List[str]:
+    sql = """
+    SELECT COLUMN_NAME
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA=%s AND TABLE_NAME=%s AND COLUMN_KEY='PRI'
+    ORDER BY ORDINAL_POSITION;
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql, (schema, table))
+        return [r[0] for r in cur.fetchall()]
+
+
+def get_unique_cols(conn, schema: str, table: str) -> List[str]:
+    sql = """
+    SELECT COLUMN_NAME
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA=%s AND TABLE_NAME=%s AND COLUMN_KEY='UNI'
+    ORDER BY ORDINAL_POSITION;
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql, (schema, table))
+        return [r[0] for r in cur.fetchall()]
+
+
+def get_foreign_keys(conn, schema: str):
+    """
+    Returns a dict:
+        {
+          child_table: [
+            {
+              "constraint": <name>,
+              "parent_table": <tbl>,
+              "child_cols": [c1, c2, ...],
+              "parent_cols": [p1, p2, ...],
+            },
+            ...
+          ]
+        }
+    Handles composite foreign keys correctly by grouping on CONSTRAINT_NAME.
+    """
+    sql = """
+    SELECT
+      TABLE_NAME,
+      CONSTRAINT_NAME,
+      COLUMN_NAME,
+      REFERENCED_TABLE_NAME,
+      REFERENCED_COLUMN_NAME,
+      ORDINAL_POSITION
+    FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=%s
+      AND REFERENCED_TABLE_NAME IS NOT NULL
+    ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION;
+    """
+    groups_by_table: Dict[str, Dict[Tuple[str, str], Dict]] = {}
+
+    with conn.cursor() as cur:
+        cur.execute(sql, (schema,))
+        for (
+            table_name,
+            constraint_name,
+            column_name,
+            ref_table,
+            ref_column,
+            _ord,
+        ) in cur.fetchall():
+            key = (constraint_name, ref_table)
+            table_dict = groups_by_table.setdefault(table_name, {})
+            grp = table_dict.setdefault(
+                key,
+                {
+                    "constraint": constraint_name,
+                    "parent_table": ref_table,
+                    "child_cols": [],
+                    "parent_cols": [],
+                },
+            )
+            grp["child_cols"].append(column_name)
+            grp["parent_cols"].append(ref_column)
+
+    # convert inner dicts to lists
+    result: Dict[str, List[Dict]] = {}
+    for child_table, d in groups_by_table.items():
+        result[child_table] = list(d.values())
+    return result
+
+
+def topo_order(tables: List[str], fks_by_table: Dict[str, List[Dict]]) -> List[str]:
+    """Topologically order tables so parents come before children."""
+    deps: Dict[str, set] = {t: set() for t in tables}
+    for child, groups in fks_by_table.items():
+        for g in groups:
+            deps.setdefault(child, set()).add(g["parent_table"])
+
+    visited, temp, order = set(), set(), []
+
+    def visit(t: str):
+        if t in visited:
+            return
+        if t in temp:
+            return  # guard against cycles
+        temp.add(t)
+        for p in deps.get(t, []):
+            if p in deps:
+                visit(p)
+        temp.remove(t)
+        visited.add(t)
+        order.append(t)
+
+    for t in tables:
+        visit(t)
+
+    # ensure all are present
+    for t in tables:
+        if t not in order:
+            order.append(t)
+    return order
+
+
+# -----------------------------
+# Data helpers
+# -----------------------------
+def random_date(start: date, end: date) -> date:
+    delta = (end - start).days
+    return start + timedelta(days=random.randint(0, max(delta, 0)))
+
+
+def random_datetime(days_back=365):
     d = datetime.now() - timedelta(days=random.randint(0, days_back))
     return d.replace(
         hour=random.randint(0, 23),
@@ -98,720 +242,460 @@ def random_past_datetime(days_back: int = 365) -> datetime:
         microsecond=0,
     )
 
-def random_phone_10_digits_as_int():
+
+def parse_enum(column_type: str) -> Optional[List[str]]:
+    if column_type.startswith("enum("):
+        items = re.findall(r"'(.*?)'", column_type)
+        return items
+    return None
+
+
+def max_str_len(column_type: str):
+    m = re.match(r"^(?:var)?char\((\d+)\)", column_type.strip(), re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
+def make_code(maxlen: int, minlen: int = 4) -> str:
+    L = max(minlen, min(maxlen, 24))
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(random.choices(alphabet, k=L))
+
+
+def pick_nullable(is_nullable: str) -> bool:
+    return is_nullable.upper() == "YES" and random.random() < NULL_RATE
+
+
+def int_bounds_positive(column_type: str) -> Tuple[int, int]:
     """
-    patient.phoneNumber: int(10), CHECK >0 and CHAR_LENGTH(phoneNumber)=10
-    Must fit into signed INT (max 2147483647), so restrict to [1_000_000_000, 2_147_483_647]
+    Return a positive range for MySQL integer types.
+    We deliberately avoid negatives because our schema has only natural keys/counts.
     """
-    return random.randint(1_000_000_000, 2_147_483_647)
+    t = column_type.lower()
+    if t.startswith("tinyint"):
+        return (0, 127)
+    if t.startswith("smallint"):
+        return (0, 32767)
+    if t.startswith("mediumint"):
+        return (0, 8388607)
+    if t.startswith("int"):
+        return (0, 2147483647)
+    if t.startswith("bigint"):
+        return (0, 9223372036854775807)
+    return (0, 2147483647)
 
-def random_healthcare_9_digits():
-    # int(9), positive
-    return random.randint(100_000_000, 999_999_999)
 
-def random_employee_id():
-    # int(11) with CHECK >= 0, but must fit signed INT
-    return random.randint(1, 2_147_483_647)
+def positive_int_for(col_type: str, min_allowed: int = 0, max_cap: int = 9_999_999) -> int:
+    lo, hi = int_bounds_positive(col_type)
+    lo = max(lo, min_allowed)
+    hi = min(hi, max_cap)
+    if lo > hi:
+        lo, hi = min_allowed, max_cap
+    return random.randint(lo, hi)
 
-def random_pager_7_digits():
-    # int(7) with CHECK >= 0, up to 9_999_999
-    return random.randint(100_000, 9_999_999)
 
-def random_license_number_6():
-    # VARCHAR(6) for employee.licenseNumber
-    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    return "".join(random.choices(alphabet, k=6))
+def plate_exact_len(maxlen: Optional[int]) -> str:
+    if not maxlen or maxlen < 1:
+        maxlen = 6
+    return "".join(random.choices(PLATE_CHARS, k=maxlen))
 
-def random_ambulance_plate():
-    # "AAA-0000" style -> exactly 8 chars for licenseNo VARCHAR(8)
-    letters = "".join(random.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=3))
-    digits = f"{random.randint(0, 9999):04d}"
-    return f"{letters}-{digits}"
-
-def random_unit_code():
-    # int(4) conceptually "4-digit code"
-    return random.randint(1000, 9999)
-
-def random_room_number():
-    # room.roomNumber INT(3) CHECK >0, treat as 1..999
-    return random.randint(1, 999)
-
-def random_policy_number():
-    # policyNumber int(11) positive (must fit signed INT)
-    return random.randint(1_000_000_000, 2_147_483_647)
-
-def random_member_id():
-    # memberId int(10) positive, keep within signed range
-    return random.randint(100_000_000, 2_147_483_647)
-
-def random_med_strength():
-    # medInv.strength INT NOT NULL
-    return random.choice([100, 200, 250, 400, 500, 650, 800, 1000])
-
-def random_dosage_form():
-    # medInv.dosageForm VARCHAR(50), medDisp.dosageForm ENUM('Pill','Liquid','IV')
-    return random.choice(["Pill", "Liquid", "IV"])
-
-def clear_all_tables(conn):
-    """
-    A-1 behavior: wipe all existing data.
-    We need to disable foreign key checks and delete in a safe order.
-    """
-    tables_in_order = [
-        # children first
-        "prescribedByDoc",
-        "resultsIn",
-        "treatedByDoc",
-        "triagedByNurse",
-        "medDisp",
-        "medInv",
-        "invoiceAdjustment",
-        "generates",
-        "billingInvoice",
-        "delivers",
-        "ERHandoff",
-        "emergencyContact",
-        "room",
-        "insurance",
-        "encounter",
-        "ambulance",
-        "employee",
-        "patient",
-    ]
-
-    cur = conn.cursor()
-    cur.execute("SET FOREIGN_KEY_CHECKS=0;")
-    for t in tables_in_order:
-        cur.execute(f"DELETE FROM `{t}`;")
-    cur.execute("SET FOREIGN_KEY_CHECKS=1;")
-    conn.commit()
-    cur.close()
 
 # -----------------------------
-# INSERT FUNCTIONS PER TABLE
+# Value generator (per column)
 # -----------------------------
+def gen_value(
+    table: str,
+    col_name: str,
+    col_type: str,
+    data_type: str,
+    is_nullable: str,
+):
+    """Heuristic generator that knows about our ER schema."""
+    table_l = table.lower()
+    name = col_name.lower()
+    maxlen = max_str_len(col_type)
 
-def insert_patients(conn):
-    patients = []
-    for _ in range(N_PATIENTS):
-        patient_id = f"{random.randint(10**10, 10**11 - 1)}"  # 11-digit string
-        first = fake.first_name()
-        middle = fake.first_name() if random.random() < 0.5 else None
-        last = fake.last_name()
-        addr = fake.address().replace("\n", ", ")
-        phone = random_phone_10_digits_as_int()
-        med_history = fake.sentence(nb_words=10) if random.random() < 0.7 else None
-        health_no = random_healthcare_9_digits()
-        sex = random.choice(["male", "female", "intersex", "other"])
-        dob = random_date_between(date(1930, 1, 1), date(2015, 1, 1))
+    # NULL handling
+    if pick_nullable(is_nullable):
+        return None
 
-        patients.append(
-            (
-                patient_id,
-                first,
-                middle,
-                last,
-                addr,
-                phone,
-                med_history,
-                health_no,
-                sex,
-                dob,
+    # ENUMs (safe to let MySQL enforce allowed values)
+    enum_vals = parse_enum(col_type)
+    if enum_vals:
+        return random.choice(enum_vals)
+
+    # ---- Specific columns tied to constraints ----
+    # patient
+    if table_l == "patient":
+        if name == "phonenumber":
+            # int(10) + CHECK(length=10, >0)
+            return random.randint(1_000_000_000, 9_999_999_999)
+        if name == "healthcareno":
+            # 9-digit positive, but nullable
+            return random.randint(100_000_000, 999_999_999)
+
+    # emergencyContact
+    if table_l == "emergencycontact" and name == "contactphoneno":
+        # int(10) >=0, treat as 10-digit phone
+        return random.randint(1_000_000_000, 9_999_999_999)
+
+    # employee
+    if table_l == "employee":
+        if name == "pagernumber":
+            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
+        if name == "licensenumber":
+            # 6-char code letters+digits
+            L = 6 if maxlen is None else min(6, maxlen)
+            return make_code(L, minlen=L)
+
+    # room
+    if table_l == "room":
+        if name == "roomnumber":
+            # int(3) >0
+            return random.randint(1, 999)
+
+    # insurance
+    if table_l == "insurance":
+        if name == "policynumber":
+            return positive_int_for(col_type, min_allowed=1, max_cap=999_999_999)
+        if name == "memberid":
+            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
+        if name == "coverageavailable":
+            return round(random.uniform(0, 20_000), 2)
+
+    # billingInvoice
+    if table_l == "billinginvoice":
+        if name == "invoiceid":
+            # 7-digit-ish, >0
+            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
+        if name == "invoicedate":
+            return random_date(date(2019, 1, 1), date(2025, 11, 1))
+        if name == "subtotal":
+            return round(random.uniform(0, 5000), 2)
+
+    # medInv / medDisp
+    if table_l == "medinv":
+        if name == "medname":
+            med = random.choice(COMMON_MEDICATIONS)
+            if maxlen:
+                med = med[:maxlen]
+            return med
+        if name == "strength":
+            return random.choice(STRENGTH_CHOICES)
+        if name == "cost":
+            return round(random.uniform(1, 200), 2)
+        if name == "amount":
+            return random.randint(0, 500)
+    if table_l == "meddisp":
+        if name == "adminmethod":
+            return random.choice(
+                ["Not specified", "Oral", "IV push", "IM injection", "Topical"]
             )
+        if name == "strength":
+            return random.choice(STRENGTH_CHOICES)
+        if name == "medname":
+            med = random.choice(COMMON_MEDICATIONS)
+            if maxlen:
+                med = med[:maxlen]
+            return med
+
+    # invoiceAdjustment
+    if table_l == "invoiceadjustment" and name == "coverageprovided":
+        return round(random.uniform(0, 5000), 2)
+
+    # ERHandoff
+    if table_l == "erhandoff" and name == "hospitalname":
+        val = random.choice(
+                    [
+            "Airdrie Community Health Centre",
+            "Alberta Children’s Hospital",
+            "Alberta Hospital Edmonton",
+            "Arthur J.E. Child Comprehensive Cancer Centre",
+            "Athabasca Healthcare Centre",
+            "Banff Mineral Springs Hospital",
+            "Barrhead Healthcare Centre",
+            "Bassano Health Centre",
+            "Big Country Health Centre (Oyen)",
+            "Bonnyville Health Centre",
+            "Bow Island Health Centre",
+            "Boyle Healthcare Centre",
+            "Brooks Health Centre",
+            "Canmore General Hospital",
+            "Cardston Health Centre",
+            "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
+            "Chinook Regional Hospital (Lethbridge)",
+            "Claresholm General Hospital",
+            "Cold Lake Healthcare Centre",
+            "Consort Health Centre",
+            "Devon General Hospital",
+            "East Edmonton Health Centre",
+            "Edmonton Community Health Hub North",
+            "Foothills Medical Centre",
+            "Fort Saskatchewan Community Hospital",
+            "Glenrose Rehabilitation Hospital",
+            "Grey Nuns Community Hospital & Health Centre",
+            "High River General Hospital",
+            "Kaye Edmonton Clinic",
+            "Leduc Community Hospital (Health Centre)",
+            "Lois Hole Hospital for Women (Edmonton)",
+            "Medicine Hat Regional Hospital",
+            "Misericordia Community Hospital (Edmonton)",
+            "Myron Thompson Health Centre (Sundre)",
+            "Northeast Community Health Centre (Edmonton)",
+            "Northern Lights Regional Health Centre (Fort McMurray)",
+            "Olds Hospital and Care Centre",
+            "Peter Lougheed Centre (Calgary)",
+            "Red Deer Regional Hospital Centre",
+            "Rockyview General Hospital (Calgary)",
+            "Royal Alexandra Hospital (Edmonton)",
+            "South Health Campus (Calgary)",
+            "Strathcona Community Hospital (Sherwood Park)",
+            "Sturgeon Community Hospital (St. Albert / area)"
+        ]
         )
-
-    sql = """
-    INSERT INTO patient
-      (patientID, firstName, middleName, lastName, address,
-       phoneNumber, medHistory, healthCareNo, sex, dob)
-    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, patients)
-    conn.commit()
-    cur.close()
-    return [p[0] for p in patients]
-
-
-def insert_employees(conn):
-    employees = []
-    for _ in range(N_EMPLOYEES):
-        emp_id = random_employee_id()
-        pager = random_pager_7_digits() if random.random() < 0.8 else None
-        first = fake.first_name()
-        middle = fake.first_name() if random.random() < 0.3 else None
-        last = fake.last_name()
-        lic = random_license_number_6()
-
-        # Decide roles: some doctors, some nurses, some both, some neither
-        role_rand = random.random()
-        if role_rand < 0.4:
-            is_doctor, is_nurse = 1, 0
-        elif role_rand < 0.8:
-            is_doctor, is_nurse = 0, 1
-        elif role_rand < 0.9:
-            is_doctor, is_nurse = 1, 1
-        else:
-            is_doctor, is_nurse = 0, 0
-
-        employees.append(
-            (emp_id, pager, first, middle, last, lic, is_doctor, is_nurse)
-        )
-
-    sql = """
-    INSERT INTO employee
-      (employeeID, pagerNumber, firstName, middleName, lastName,
-       licenseNumber, isDoctor, isNurse)
-    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, employees)
-    conn.commit()
-    cur.close()
-
-    # return lists of doctors and nurses, plus all
-    doctors = [e[0] for e in employees if e[6] == 1]
-    nurses = [e[0] for e in employees if e[7] == 1]
-    all_emps = [e[0] for e in employees]
-    return all_emps, doctors, nurses
-
-
-def insert_ambulances(conn):
-    entries = []
-    seen_plates = set()
-    for _ in range(N_AMBULANCES):
-        # ensure unique plate
-        while True:
-            plate = random_ambulance_plate()
-            if plate not in seen_plates:
-                seen_plates.add(plate)
-                break
-        paramedic = fake.name()
-        status = random.choice(["occupied", "maintenance", "outOfService"])
-        unit = random_unit_code()
-        entries.append((plate, paramedic, status, unit))
-
-    sql = """
-    INSERT INTO ambulance
-      (licenseNo, paramedicName, ambulanceStatus, unitCode)
-    VALUES (%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-    return entries  # list of (licenseNo, paramedicName, ...)
-
-
-def insert_encounters(conn, patient_ids):
-    encounters = []
-    for _ in range(N_ENCOUNTERS):
-        pid = random.choice(patient_ids)
-        encounter_id = f"{random.randint(10**9, 10**10 - 1)}"  # 10-digit string
-        triage = random.choice(["1", "2", "3", "4", "5"])
-        checkin_time = random_past_datetime(30)
-        status = random.choice(["checked in", "waiting", "seen", "discharge"])
-        arrival = random.choice(["walk in", "ambulance", "transfer"])
-        encounters.append((pid, encounter_id, triage, checkin_time, status, arrival))
-
-    sql = """
-    INSERT INTO encounter
-      (patientID, encounterID, triageLevel, checkInTime, encounterStatus, arrivalMode)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, encounters)
-    conn.commit()
-    cur.close()
-    return [(e[1], e[0]) for e in encounters]  # list of (encounterID, patientID)
-
-
-def insert_rooms(conn, encounter_patient_pairs):
-    """
-    R4-ish behavior (assuming you ran ALTER TABLE room MODIFY encounterID/patientID NULL):
-    - Some rooms are 'occupied' and tied to random encounters.
-    - Some rooms are 'available' with NULL encounterID/patientID.
-    """
-    rooms = []
-    used_room_numbers = set()
-
-    # decide which encounters get rooms
-    num_occupied = min(len(encounter_patient_pairs), int(len(encounter_patient_pairs) * ROOM_OCCUPANCY_RATE))
-    occupied_pairs = random.sample(encounter_patient_pairs, num_occupied) if num_occupied > 0 else []
-
-    # We'll make N_ROOMS rooms total. First fill occupied rooms from the chosen pairs.
-    # For each occupied room, we need a unique roomNumber.
-    # Then we fill the remaining rooms as available (no encounter/patient).
-    def next_room_number():
-        while True:
-            rn = random_room_number()
-            if rn not in used_room_numbers:
-                used_room_numbers.add(rn)
-                return rn
-
-    # occupied rooms
-    for enc_id, pat_id in occupied_pairs:
-        rn = next_room_number()
-        floor = random.choice(["1", "2", "3"])
-        triage_zone = random.choice(["1", "2", "3", "4", "5"])
-        status = "occupied"
-        rooms.append((rn, floor, triage_zone, status, enc_id, pat_id))
-
-    # available rooms (no encounter/patient if schema allows NULL, else will fail)
-    remaining = max(0, N_ROOMS - len(rooms))
-    for _ in range(remaining):
-        rn = next_room_number()
-        floor = random.choice(["1", "2", "3"])
-        triage_zone = random.choice(["1", "2", "3", "4", "5"])
-        status = "available"
-        # encounterID and patientID can be NULL if you've ALTERed schema accordingly
-        rooms.append((rn, floor, triage_zone, status, None, None))
-
-    sql = """
-    INSERT INTO room
-      (roomNumber, floor, triageZone, roomStatus, encounterID, patientID)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, rooms)
-    conn.commit()
-    cur.close()
-
-
-def insert_insurance(conn, patient_ids):
-    entries = []
-    seen_policy = set()
-    for _ in range(N_INSURANCES):
-        pid = random.choice(patient_ids)
-        # policy numbers must be unique PK
-        while True:
-            pol = random_policy_number()
-            if pol not in seen_policy:
-                seen_policy.add(pol)
-                break
-        member_id = random_member_id()
-        member_name = fake.name()
-        company = random.choice(INSURANCE_COMPANIES)
-        coverage = round(random.uniform(0, 10000), 2)
-        entries.append((pid, pol, member_id, member_name, company, coverage))
-
-    sql = """
-    INSERT INTO insurance
-      (patientID, policyNumber, memberId, memberName, companyName, coverageAvailable)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-    return entries  # list of tuples incl. policyNumber
-
-
-def insert_billing_invoices(conn, encounter_patient_pairs, insurance_entries):
-    """
-    Billing invoices tie encounterID + patientID + policyNumber.
-    We'll assign invoices only where patient has insurance.
-    """
-    # build map: patientID -> list of policyNumbers
-    pol_by_patient = {}
-    for pid, pol, member_id, member_name, company, cov in insurance_entries:
-        pol_by_patient.setdefault(pid, []).append(pol)
-
-    invoices = []
-    # restrict to encounters whose patient has insurance
-    eligible = [(enc_id, pat_id) for (enc_id, pat_id) in encounter_patient_pairs if pat_id in pol_by_patient]
-    random.shuffle(eligible)
-    to_use = eligible[:N_BILLING] if len(eligible) > N_BILLING else eligible
-
-    for enc_id, pat_id in to_use:
-        policy_num = random.choice(pol_by_patient[pat_id])
-        inv_date = random_date_between(date(2022, 1, 1), date(2025, 1, 1))
-        subtotal = round(random.uniform(0, 5000), 2)
-        status = random.choice(["draft", "final", "paid"])
-        invoices.append((enc_id, pat_id, policy_num, inv_date, subtotal, status))
-
-    sql = """
-    INSERT INTO billingInvoice
-      (encounterID, patientID, policyNumber, invoiceDate, subTotal, billingStatus)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, invoices)
-    conn.commit()
-
-    # fetch the assigned invoiceIDs with encounter/patient/policy
-    cur.execute("SELECT invoiceID, encounterID, patientID, policyNumber FROM billingInvoice;")
-    invoice_rows = cur.fetchall()
-    cur.close()
-    # build index for convenience
-    return invoice_rows  # list of (invoiceID, encID, patID, polNum)
-
-
-def insert_generates(conn, invoice_rows):
-    """
-    generates: links policyNumber, patientID, invoiceID, encounterID
-    We'll create up to N_GENERATES entries from available invoices.
-    """
-    entries = []
-    random.shuffle(invoice_rows)
-    to_use = invoice_rows[:N_GENERATES] if len(invoice_rows) > N_GENERATES else invoice_rows
-    for inv_id, enc_id, pat_id, pol in to_use:
-        entries.append((pol, pat_id, inv_id, enc_id))
-
-    if not entries:
-        return
-
-    sql = """
-    INSERT INTO generates
-      (policyNumber, patientID, invoiceID, encounterID)
-    VALUES (%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_invoice_adjustments(conn, invoice_rows):
-    entries = []
-    # Only create a subset
-    random.shuffle(invoice_rows)
-    to_use = invoice_rows[:N_INVOICE_ADJ] if len(invoice_rows) > N_INVOICE_ADJ else invoice_rows
-    for inv_id, enc_id, pat_id, pol in to_use:
-        coverage = round(random.uniform(0, 2000), 2)
-        entries.append((enc_id, pol, pat_id, inv_id, coverage))
-
-    if not entries:
-        return
-
-    sql = """
-    INSERT INTO invoiceAdjustment
-      (encounterID, policyNumber, patientID, invoiceID, coverageProvided)
-    VALUES (%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_emergency_contacts(conn, patient_ids):
-    entries = []
-    for _ in range(N_EMERGENCY_CONTACTS):
-        pid = random.choice(patient_ids)
-        name = fake.name()
-        phone = random_phone_10_digits_as_int()
-        entries.append((pid, name, phone))
-
-    sql = """
-    INSERT INTO emergencyContact
-      (patientID, contactName, contactPhoneNo)
-    VALUES (%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_erhandoff(conn, ambulances):
-    entries = []
-    for _ in range(N_ERHANDOFF):
-        plate, paramedic, status, unit = random.choice(ambulances)
-        handoff_time = random_past_datetime(30)
-        notes = fake.sentence(nb_words=12) if random.random() < 0.7 else None
-        entries.append((plate, paramedic, handoff_time, notes))
-
-    sql = """
-    INSERT INTO ERHandoff
-      (licenseNo, paramedicName, handOffTime, notes)
-    VALUES (%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-
-    # fetch actual handOffID values
-    cur.execute("SELECT handOffID, licenseNo, paramedicName FROM ERHandoff;")
-    rows = cur.fetchall()
-    cur.close()
-    return rows  # list of (handOffID, licenseNo, paramedicName)
-
-
-def insert_delivers(conn, ambulances, encounter_patient_pairs):
-    if not ambulances or not encounter_patient_pairs:
-        return
-    entries = []
-    for _ in range(N_DELIVERS):
-        plate, paramedic, status, unit = random.choice(ambulances)
-        enc_id, pat_id = random.choice(encounter_patient_pairs)
-        entries.append((plate, paramedic, enc_id, pat_id))
-
-    sql = """
-    INSERT INTO delivers
-      (licenseNo, paramedicName, encounterID, patientID)
-    VALUES (%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_results_in(conn, erhandoff_rows, encounter_patient_pairs):
-    if not erhandoff_rows or not encounter_patient_pairs:
-        return
-    entries = []
-    for _ in range(N_RESULTSIN):
-        handoff = random.choice(erhandoff_rows)
-        handoff_id_int = handoff[0]
-        # resultsIn.handOffID is VARCHAR(20) referencing ERHandoff.handOffID (INT)
-        handoff_id_str = str(handoff_id_int)
-        enc_id, pat_id = random.choice(encounter_patient_pairs)
-        entries.append((handoff_id_str, enc_id, pat_id))
-
-    sql = """
-    INSERT INTO resultsIn
-      (handOffID, encounterID, patientID)
-    VALUES (%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_med_inv(conn):
-    """
-    Create a small catalog of meds.
-    """
-    base_meds = [
-        "Amoxicillin",
-        "Ibuprofen",
-        "Acetaminophen",
-        "Metformin",
-        "Lisinopril",
-        "Atorvastatin",
-        "Omeprazole",
-        "Azithromycin",
-        "Hydromorphone",
-        "Morphine",
-    ]
-    entries = []
-    seen_keys = set()
-    while len(entries) < N_MEDINV:
-        name = random.choice(base_meds)
-        strength = random_med_strength()
-        form = random_dosage_form()  # we will keep dosageForm = 'Pill'/'Liquid'/'IV' too
-        key = (name, strength, form)
-        if key in seen_keys:
-            continue
-        seen_keys.add(key)
-        cost = round(random.uniform(0, 500), 2)
-        expiry = random_date_between(date(2025, 1, 1), date(2028, 12, 31))
-        amount = random.randint(0, 500)
-        entries.append((name, strength, form, cost, expiry, amount))
-
-    sql = """
-    INSERT INTO medInv
-      (medName, strength, dosageForm, cost, expiry, amount)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-    return entries  # list of (medName, strength, dosageForm, ...)
-
-
-def insert_med_disp(conn, med_inv_entries, all_employees):
-    if not med_inv_entries or not all_employees:
-        return []
-    # We'll link a subset of employees as having dispensed meds
-    chosen_emps = random.sample(all_employees, min(N_MEDDISP, len(all_employees)))
-    entries = []
-    for emp_id in chosen_emps:
-        medName, strength, dosageForm, cost, expiry, amount = random.choice(med_inv_entries)
-        admin_method = "Not specified"
-        disp_time = random_past_datetime(10)
-        entries.append((emp_id, admin_method, disp_time, medName, strength, dosageForm))
-
-    sql = """
-    INSERT INTO medDisp
-      (dispByEmployeeID, adminMethod, dispTime, medName, strength, dosageForm)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-    return entries  # (dispByEmployeeID, adminMethod, dispTime, medName, strength, dosageForm)
-
-
-def insert_prescribed_by_doc(conn, med_inv_entries, med_disp_entries, doctors, patient_ids):
-    if not med_inv_entries or not doctors or not patient_ids:
-        return
-
-    # build a quick map from dispByEmployeeID -> (medName,strength,dosageForm) for linking
-    disp_map = {}
-    for dispByEmpID, adminMethod, dispTime, medName, strength, dosageForm in med_disp_entries:
-        disp_map.setdefault(dispByEmpID, []).append((medName, strength, dosageForm))
-
-    entries = []
-    for _ in range(N_PRESCRIPTIONS):
-        pat_id = random.choice(patient_ids)
-        doc_id = random.choice(doctors)
-        # choose a med from inventory
-        medName, strength_int, dosageForm = random.choice(med_inv_entries)[:3]
-        # prescribedByDoc.strength is VARCHAR(20) in your dump, so we store string
-        strength_str = str(strength_int)
-
-        # optionally tie to a matching medDisp entry if that doc has dispensed this med
-        disp_id = None
-        if doc_id in disp_map:
-            disp_id = doc_id  # since medDisp PK is dispByEmployeeID
-        else:
-            # maybe no medDisp row for this doc, that's allowed
-            disp_id = None
-
-        entries.append((pat_id, doc_id, disp_id, medName, strength_str, dosageForm))
-
-    sql = """
-    INSERT INTO prescribedByDoc
-      (patientID, employeeID, dispByEmployeeID, medName, strength, dosageForm)
-    VALUES (%s,%s,%s,%s,%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_treated_by_doc(conn, doctors, patient_ids):
-    if not doctors or not patient_ids:
-        return
-    entries = []
-    for _ in range(N_TREATED):
-        pid = random.choice(patient_ids)
-        doc = random.choice(doctors)
-        entries.append((pid, doc))
-
-    sql = """
-    INSERT INTO treatedByDoc
-      (patientID, employeeID)
-    VALUES (%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
-
-
-def insert_triaged_by_nurse(conn, nurses, patient_ids):
-    if not nurses or not patient_ids:
-        return
-    entries = []
-    for _ in range(N_TRIAGED):
-        pid = random.choice(patient_ids)
-        nurse = random.choice(nurses)
-        entries.append((pid, nurse))
-
-    sql = """
-    INSERT INTO triagedByNurse
-      (patientID, employeeID)
-    VALUES (%s,%s)
-    """
-    cur = conn.cursor()
-    cur.executemany(sql, entries)
-    conn.commit()
-    cur.close()
+        if maxlen:
+            val = val[:maxlen]
+        return val
+
+    # Generic date/time handling (if not already caught)
+    if data_type == "date":
+        return random_date(date(1950, 1, 1), date(2025, 11, 1))
+    if data_type in ("datetime", "timestamp"):
+        return random_datetime(days_back=900)
+    if data_type == "time":
+        return f"{random.randint(0,23):02d}:{random.randint(0,59):02d}:{random.randint(0,59):02d}"
+
+    # ---- Name / address style fields ----
+    if "email" in name:
+        val = fake.unique.email()
+        return val[:maxlen] if maxlen else val
+
+    if "firstname" in name:
+        val = fake.first_name()
+        return val[:maxlen] if maxlen else val
+
+    if "lastname" in name:
+        val = fake.last_name()
+        return val[:maxlen] if maxlen else val
+
+    if name == "middlename":
+        val = fake.first_name()
+        return val[:maxlen] if maxlen else val
+
+    if name == "membername":
+        val = fake.name()
+        return val[:maxlen] if maxlen else val
+
+    if name == "companyname":
+        val = random.choice(INSURANCE_COMPANIES)
+        return val[:maxlen] if maxlen else val
+
+    if "name" in name:
+        val = fake.word().capitalize()
+        return val[:maxlen] if maxlen else val
+
+    if "address" in name:
+        val = fake.address().replace("\n", ", ")
+        return val[:maxlen] if maxlen else val
+
+    if "city" in name:
+        val = fake.city()
+        return val[:maxlen] if maxlen else val
+
+    # License / plate-like things
+    if "license" in name or name.endswith("licenceno") or name.endswith("licenseno"):
+        ml = maxlen
+        return plate_exact_len(ml)
+
+    # Money-ish fields
+    if "amount" in name or "total" in name or "cost" in name or "price" in name:
+        return round(random.uniform(0, 2000), 2)
+
+    # Status-ish fields (if not enum)
+    if "status" in name and not enum_vals:
+        candidates = ["NEW", "OPEN", "PENDING", "CLOSED"]
+        val = random.choice(candidates)
+        return val[:maxlen] if maxlen else val
+
+    # Generic numeric
+    if data_type in ("int", "bigint", "mediumint", "smallint", "tinyint"):
+        return positive_int_for(col_type)
+
+    if data_type in ("decimal", "numeric", "float", "double"):
+        return round(random.uniform(0, 9999), 2)
+
+    # Fallback text
+    if data_type in ("char", "varchar", "text", "mediumtext", "longtext"):
+        val = fake.word()
+        return val[:maxlen] if maxlen else val
+
+    return None
 
 
 # -----------------------------
-# MAIN
+# Insert helper
 # -----------------------------
+def insert_rows(conn, table: str, columns: List[str], rows: List[List]):
+    if not rows:
+        return 0
+    placeholders = ", ".join(["%s"] * len(columns))
+    cols_sql = ", ".join(f"`{c}`" for c in columns)
+    base = f"INSERT INTO `{table}` ({cols_sql}) VALUES ({placeholders})"
 
+    if UPSERT_MODE == "skip":
+        sql = base + f" ON DUPLICATE KEY UPDATE `{columns[0]}`=`{columns[0]}`"
+    elif UPSERT_MODE == "update":
+        sets = ", ".join(f"`{c}`=VALUES(`{c}`)" for c in columns)
+        sql = base + " ON DUPLICATE KEY UPDATE " + sets
+    elif UPSERT_MODE == "error":
+        sql = base
+    else:
+        raise ValueError("UPSERT_MODE must be skip|update|error")
+
+    with conn.cursor() as cur:
+        cur.executemany(sql, rows)
+    conn.commit()
+    return len(rows)
+
+
+def get_row_count(conn, table: str) -> int:
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT COUNT(*) FROM `{table}`")
+        return cur.fetchone()[0]
+
+
+def fetch_parent_tuples(conn, table: str, parent_cols: List[str]) -> List[Tuple]:
+    cols_sql = ", ".join(f"`{c}`" for c in parent_cols)
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT {cols_sql} FROM `{table}`")
+        return cur.fetchall()
+
+
+# -----------------------------
+# Main fill logic
+# -----------------------------
 def main():
-    conn = get_connection()
+    print("Connecting & inspecting schema...")
+    conn = connect()
+    schema = conn.database
+
     try:
-        print("Connected. Clearing existing data...")
-        clear_all_tables(conn)
-        print("✓ All tables cleared.")
+        tables = get_tables(conn)
+        fks_by_table = get_foreign_keys(conn, schema)
+        order = topo_order(tables, fks_by_table)
 
-        print("Inserting patients...")
-        patient_ids = insert_patients(conn)
-        print(f"  -> {len(patient_ids)} patients")
+        print("Order (parents → children):", " -> ".join(order))
 
-        print("Inserting employees...")
-        all_emps, doctors, nurses = insert_employees(conn)
-        print(f"  -> {len(all_emps)} employees ({len(doctors)} doctors, {len(nurses)} nurses)")
+        # cache metadata
+        col_meta: Dict[str, List[Tuple]] = {}
+        pk_map: Dict[str, set] = {}
+        uniq_map: Dict[str, set] = {}
+        autoinc_cols: Dict[str, set] = {}
 
-        print("Inserting ambulances...")
-        ambulances = insert_ambulances(conn)
-        print(f"  -> {len(ambulances)} ambulances")
+        for t in tables:
+            cols = get_columns(conn, schema, t)
+            col_meta[t] = cols
+            pk_map[t] = set(get_pk(conn, schema, t))
+            uniq_map[t] = set(get_unique_cols(conn, schema, t))
+            autoinc_cols[t] = {c[0] for c in cols if "auto_increment" in (c[5] or "").lower()}
 
-        print("Inserting encounters...")
-        enc_pairs = insert_encounters(conn, patient_ids)
-        print(f"  -> {len(enc_pairs)} encounters")
+        # Turn off FK checks during bulk insert (we still respect FK values)
+        with conn.cursor() as cur:
+            cur.execute("SET FOREIGN_KEY_CHECKS=0;")
 
-        print("Inserting rooms...")
-        insert_rooms(conn, enc_pairs)
-        print(f"  -> {N_ROOMS} rooms (some occupied, some available if schema allows NULL FKs)")
+        total_new = 0
 
-        print("Inserting insurance...")
-        insurance_entries = insert_insurance(conn, patient_ids)
-        print(f"  -> {len(insurance_entries)} insurance policies")
+        for t in order:
+            target = ROW_TARGETS.get(t.lower(), 80)
+            existing = get_row_count(conn, t)
+            to_make = max(0, target - existing)
 
-        print("Inserting billing invoices...")
-        invoice_rows = insert_billing_invoices(conn, enc_pairs, insurance_entries)
-        print(f"  -> {len(invoice_rows)} billingInvoice rows")
+            if to_make == 0:
+                print(f"- {t}: already has {existing} rows (target {target})")
+                continue
 
-        print("Inserting generates (policy ↔ invoice)...")
-        insert_generates(conn, invoice_rows)
-        print("  -> generates inserted")
+            print(f"• {t}: generating {to_make} new rows (had {existing}, target {target})")
 
-        print("Inserting invoice adjustments...")
-        insert_invoice_adjustments(conn, invoice_rows)
-        print("  -> invoiceAdjustment inserted")
+            cols = col_meta[t]
+            insert_cols: List[str] = []
 
-        print("Inserting emergency contacts...")
-        insert_emergency_contacts(conn, patient_ids)
-        print("  -> emergencyContact inserted")
+            for cname, ctype, dtype, isnull, ckey, extra in cols:
+                if cname in autoinc_cols[t]:
+                    continue
+                insert_cols.append(cname)
 
-        print("Inserting ER handoffs...")
-        erhandoff_rows = insert_erhandoff(conn, ambulances)
-        print(f"  -> {len(erhandoff_rows)} ERHandoff rows")
+            # Pre-fetch parent tuples for FK groups (including composite FKs)
+            fk_groups = fks_by_table.get(t, [])
+            group_parent_rows: List[List[Tuple]] = []
+            for g in fk_groups:
+                parent_rows = fetch_parent_tuples(conn, g["parent_table"], g["parent_cols"])
+                group_parent_rows.append(parent_rows)
 
-        print("Inserting delivers (ambulance → encounter/patient)...")
-        insert_delivers(conn, ambulances, enc_pairs)
-        print("  -> delivers inserted")
+            rows: List[List] = []
 
-        print("Inserting resultsIn (handoff → encounter/patient)...")
-        insert_results_in(conn, erhandoff_rows, enc_pairs)
-        print("  -> resultsIn inserted")
+            for _ in range(to_make):
+                # First, decide FK values for this row
+                child_fk_values: Dict[str, object] = {}
+                for g, parent_rows in zip(fk_groups, group_parent_rows):
+                    if not parent_rows:
+                        continue  # no parents yet; will likely break FK but nothing else we can do
+                    tup = random.choice(parent_rows)
+                    for child_col, val in zip(g["child_cols"], tup):
+                        child_fk_values[child_col] = val
 
-        print("Inserting med inventory...")
-        med_inv_entries = insert_med_inv(conn)
-        print(f"  -> {len(med_inv_entries)} medInv rows")
+                # Now fill each non-autoinc column
+                record: List[object] = []
+                for cname, ctype, dtype, isnull, ckey, extra in cols:
+                    if cname in autoinc_cols[t]:
+                        continue
 
-        print("Inserting medDisp (dispensed meds)...")
-        med_disp_entries = insert_med_disp(conn, med_inv_entries, all_emps)
-        print(f"  -> {len(med_disp_entries)} medDisp rows")
+                    # 1) Foreign key value chosen above
+                    if cname in child_fk_values:
+                        val = child_fk_values[cname]
+                        # Trim if string too long
+                        if isinstance(val, str):
+                            ml = max_str_len(ctype)
+                            if ml is not None and len(val) > ml:
+                                val = val[:ml]
+                        record.append(val)
+                        continue
 
-        print("Inserting prescriptions (prescribedByDoc)...")
-        insert_prescribed_by_doc(conn, med_inv_entries, med_disp_entries, doctors, patient_ids)
-        print("  -> prescribedByDoc inserted")
+                    # 2) PK non-autoinc (when not a FK)
+                    if cname in pk_map.get(t, set()):
+                        if dtype in ("int", "bigint", "mediumint", "smallint", "tinyint"):
+                            val = positive_int_for(ctype, min_allowed=1)
+                        else:
+                            ml = max_str_len(ctype) or 12
+                            val = make_code(ml)
+                        record.append(val)
+                        continue
 
-        print("Inserting treatedByDoc...")
-        insert_treated_by_doc(conn, doctors, patient_ids)
-        print("  -> treatedByDoc inserted")
+                    # 3) UNIQUE columns fall back to generator; if we collide PK/UNIQUE,
+                    #    ON DUP KEY UPDATE will silently merge, which is fine for test data.
+                    val = gen_value(t, cname, ctype, dtype, isnull)
+                    if isinstance(val, str):
+                        ml = max_str_len(ctype)
+                        if ml is not None and len(val) > ml:
+                            val = val[:ml]
+                    record.append(val)
 
-        print("Inserting triagedByNurse...")
-        insert_triaged_by_nurse(conn, nurses, patient_ids)
-        print("  -> triagedByNurse inserted")
+                rows.append(record)
 
-        print("\nDone. Database is now populated with consistent demo data.")
+            try:
+                n = insert_rows(conn, t, insert_cols, rows)
+                total_new += n
+                print(f"  ✓ {t}: inserted {n} rows")
+            except Exception as e:
+                print(f"  ❌ FAILED at table {t}: {e}")
+                raise
 
+        with conn.cursor() as cur:
+            cur.execute("SET FOREIGN_KEY_CHECKS=1;")
+
+        print(f"\nDone. Inserted ~{total_new} new rows across tables.")
+
+    except Exception as e:
+        print("ERROR during autofill:", e)
+        sys.exit(1)
     finally:
         conn.close()
 
