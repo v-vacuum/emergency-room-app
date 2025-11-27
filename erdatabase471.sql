@@ -164,8 +164,8 @@ CREATE TABLE `room` (
   `floor` enum('1', '2', '3') NOT NULL,
   `triageZone` enum('1', '2', '3', '4', '5') DEFAULT NULL,
   `roomStatus` enum('occupied', 'available') DEFAULT 'available',
-  `patientID` VARCHAR(11) NOT NULL,
-  `encounterID` VARCHAR(10) NOT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
 
   PRIMARY KEY (`roomNumber`),
 
@@ -427,15 +427,17 @@ DROP TABLE IF EXISTS `medDisp`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `medDisp` (
-  `dispByEmployeeID` int NOT NULL,
-  `adminMethod` text DEFAULT ('Not specified'),
-  `dispTime` timestamp NULL DEFAULT NULL,
+  `medDispID` int NOT NULL AUTO_INCREMENT,
   `medName` VARCHAR(100) NOT NULL,
   `strength` int NOT NULL,
   `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
+  `dispByEmployeeID` int NOT NULL,
+  `amount` int DEFAULT 0,
+  `adminMethod` text DEFAULT ('Not specified'),
+  `dispTime` timestamp NULL DEFAULT NULL,
 
   -- medDisp is a weak entity of medInv
-  PRIMARY KEY (`medName`,`strength`,`dosageForm`, `dispByEmployeeID`),
+  PRIMARY KEY (`medDispID`, `medName`,`strength`,`dosageForm`),
 
   FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
