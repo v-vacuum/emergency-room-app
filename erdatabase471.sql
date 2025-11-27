@@ -138,7 +138,7 @@ CREATE TABLE `ambulance` (
   `paramedicName` VARCHAR(50) NOT NULL,
   `unitCode` int(4) NOT NULL,
 
-  PRIMARY KEY (`licenseNo`, `paramedicName`)
+  PRIMARY KEY (`licenseNo`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -232,14 +232,13 @@ DROP TABLE IF EXISTS `delivers`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `delivers` (
   `licenseNo` VARCHAR(20) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
   -- delivers is a relationship between ambulance and encounter
-  PRIMARY KEY (`licenseNo`, `paramedicName`, `patientID`, `encounterID`),
+  PRIMARY KEY (`licenseNo`, `patientID`, `encounterID`),
 
-  FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`),
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -295,15 +294,14 @@ DROP TABLE IF EXISTS `ERHandoff`;
 CREATE TABLE `ERHandoff` (
   `handOffID` int NOT NULL AUTO_INCREMENT,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `hospitalName` VARCHAR(50) NOT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
 
   -- ERHandoff is a weak entity of ambulance
-  PRIMARY KEY (`handOffID`, `licenseNo`, `paramedicName`),
+  PRIMARY KEY (`handOffID`, `licenseNo`),
 
-  FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`) ON UPDATE CASCADE
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
   
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -498,14 +496,13 @@ DROP TABLE IF EXISTS `resultsIn`;
 CREATE TABLE `resultsIn` (
   `handOffID` int NOT NULL,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
   -- resultsIn is the relationship between ERHandoff and encounter
-  PRIMARY KEY (`handOffID`, `licenseNo`, `paramedicName`, `patientID`, `encounterID`),
+  PRIMARY KEY (`handOffID`, `licenseNo`, `patientID`, `encounterID`),
 
-  FOREIGN KEY (`handOffID`, `licenseNo`, `paramedicName`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`, `paramedicName`),
+  FOREIGN KEY (`handOffID`, `licenseNo`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`),
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
