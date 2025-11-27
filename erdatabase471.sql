@@ -328,7 +328,7 @@ DROP TABLE IF EXISTS `insurance`;
 CREATE TABLE `insurance` (
   `patientID` VARCHAR(11) NOT NULL,
   `policyNumber` int(11) NOT NULL,
-  `memberId` int(10) NOT NULL,
+  `memberID` int(10) NOT NULL,
   `memberName` VARCHAR(50) NOT NULL,
   `companyName` VARCHAR(50) NOT NULL,
   `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
@@ -437,7 +437,7 @@ CREATE TABLE `medDisp` (
   `dispTime` timestamp NULL DEFAULT NULL,
 
   -- medDisp is a weak entity of medInv
-  PRIMARY KEY (`medDispID`, `medName`,`strength`,`dosageForm`),
+  PRIMARY KEY (`medDispID`),
 
   FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
@@ -470,11 +470,11 @@ CREATE TABLE `prescribedByDoc` (
   `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
 
   -- prescribedByDoc is a ternary relationship between patient, doctor, and medDisp
-  PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`, `dispByEmployeeID`),
+  PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`),
 
   FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
   FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
-  FOREIGN KEY (`medName`, `strength`, `dosageForm`, `dispByEmployeeID`) REFERENCES `medDisp` (`medName`, `strength`, `dosageForm`, `dispByEmployeeID`)
+  FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
