@@ -1,60 +1,66 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<div style="padding: 20px; background: #e4e8eb; height: 100vh;">
-    <div style="
-        background: white;
-        padding: 20px;
-        border-radius: 8px;
-        border: 1px solid #ccc;
-    ">
-        <h2>Billing & Invoices</h2>
+<div style="display: flex; width: 100%; height: calc(100vh - 60px);">
 
-        <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
-            <input type="text" placeholder="Search..." 
-                style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 250px;">
-
-            <a href="/billing/create" class="button-blue">Create Invoice</a>
+    <!-- LEFT: Invoice List -->
+    <div style="width: 45%; border-right: 1px solid #ccc; overflow-y: auto;">
+        
+        <div class="window-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0;">Billing</h3>
+            <a href="/billing/create"
+               style="padding: 8px 14px; background: #95a5a6; color: white;
+                      border-radius: 4px; text-decoration: none;">
+                +
+            </a>
         </div>
 
-        <div style="max-height: 78vh; overflow-y: auto;">
-            {% for bill in invoices %}
-            <div style="padding: 12px; border-bottom: 1px solid #ddd;">
-                <div style="font-weight: bold; font-size: 16px;">
-                    Invoice #{{ bill.invoice_no }}
-                </div>
-                <div style="color: #444;">
-                    Patient: {{ bill.patient_name }} |
-                    Date: {{ bill.date }} |
-                    Amount: ${{ bill.amount }}
-                </div>
+        <div class="window-content">
 
-                <a href="/billing/{{ bill.invoice_no }}" 
-                   style="margin-top: 5px; display: inline-block;"
-                   class="button-blue-small">
-                   View Invoice
-                </a>
-            </div>
+            <input type="text" placeholder="Search..."
+                   style="padding: 10px; width: 90%; border: 1px solid #ccc;
+                          border-radius: 5px; margin-bottom: 20px;">
+
+            {% for b in invoices %}
+            <a href="/billing/{{ b.invoiceID }}"
+               style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
+                      text-decoration: none; color: black;">
+                <strong>Invoice #{{ b.invoiceID }}</strong><br>
+                <span style="font-size: 14px; color: #555;">
+                    Patient: {{ b.patientName }}
+                </span><br>
+                <span style="font-size: 14px; color: #555;">
+                    Total: ${{ b.totalAmount }}
+                </span>
+            </a>
             {% endfor %}
         </div>
     </div>
-</div>
 
-<style>
-.button-blue {
-    background: #4a90e2;
-    color: white;
-    padding: 8px 12px;
-    border-radius: 4px;
-    text-decoration: none;
-}
-.button-blue-small {
-    background: #4a90e2;
-    color: white;
-    padding: 6px 10px;
-    border-radius: 4px;
-    text-decoration: none;
-}
-</style>
+    <!-- RIGHT: Invoice Details -->
+    <div style="width: 55%; padding: 20px; overflow-y: auto;">
+        {% if invoice %}
+        <h3>Invoice Details</h3>
+
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr><td><b>Invoice #:</b></td><td>{{ invoice.invoiceID }}</td></tr>
+            <tr><td><b>Patient:</b></td><td>{{ invoice.patientName }}</td></tr>
+            <tr><td><b>Date:</b></td><td>{{ invoice.date }}</td></tr>
+            <tr><td><b>Total Amount:</b></td><td>${{ invoice.totalAmount }}</td></tr>
+            <tr><td><b>Insurance:</b></td><td>{{ invoice.insuranceProvider }}</td></tr>
+        </table>
+
+        <br>
+        <a href="/billing/{{ invoice.invoiceID }}/edit"
+           style="padding: 10px 15px; background: #5a5a5a; color: white; border-radius: 4px; text-decoration: none;">
+           Edit Invoice
+        </a>
+
+        {% else %}
+        <h3>Select an invoice to view details</h3>
+        {% endif %}
+    </div>
+
+</div>
 
 {% endblock %}

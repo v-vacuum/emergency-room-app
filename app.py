@@ -10,6 +10,7 @@ from datetime import datetime
 load_dotenv()
 app = Flask(__name__)
 
+
 # sqlalchemy config using our env variables
 db_user = os.getenv('MYSQL_USER', 'root')
 db_password = os.getenv('MYSQL_PASSWORD')
@@ -21,6 +22,10 @@ db_name = os.getenv('MYSQL_DB')
 app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
+
+# DEBUG: show the loaded connection string
+print("LOADED DB URI:", app.config['SQLALCHEMY_DATABASE_URI'])
+
 
 # initialize sqlalchemy
 db = SQLAlchemy(app)
@@ -74,216 +79,76 @@ class BillingInvoice(db.Model):
     subTotal = db.Column(db.Numeric(10,2), default=0)
     billingStatus = db.Column(db.Enum('final', 'draft', 'paid'), default='draft')
 
-@app.route('/employees', methods=['GET', 'POST'])
-def employees():
-    # DELETE EMPLOYEE
-    if request.method == "POST" and request.form.get("action") == "delete":
-        emp_id = request.form.get("employeeID")
-        try:
-            emp = Employee.query.get(emp_id)
-            if emp:
-                db.session.delete(emp)
-                db.session.commit()
-                flash("Employee deleted.", "success")
-            else:
-                flash("Employee not found.", "danger")
-        except Exception as e:
-            db.session.rollback()
-            flash(f"Error deleting: {str(e)}", "danger")
-
-    rows = Employee.query.order_by(Employee.employeeID).all()
-    return render_template("employees.html", employees=rows)
-
-@app.route('/employees/add', methods=['POST'])
-def add_employee():
-    try:
-        emp = Employee(
-            employeeID=int(request.form['employeeID']),
-            pagerNumber=int(request.form['pagerNumber']),
-            firstName=request.form['firstName'],
-            middleName=request.form.get('middleName'),
-            lastName=request.form['lastName'],
-            licenseNumber=request.form['licenseNumber'],
-            isDoctor=1 if request.form.get("role") == "Doctor" else 0,
-            isNurse=1 if request.form.get("role") == "Nurse" else 0
-        )
-
-        db.session.add(emp)
-        db.session.commit()
-        flash("Employee added successfully!", "success")
-
-    except Exception as e:
-        db.session.rollback()
-        flash(f"Error adding employee: {str(e)}", "danger")
-
-    return redirect(url_for("employees"))
-
-@app.route('/employees/edit/<int:emp_id>', methods=['GET', 'POST'])
-def edit_employee(emp_id):
-    emp = Employee.query.get(emp_id)
-
-    if not emp:
-        flash("Employee not found.", "danger")
-        return redirect(url_for('employees'))
-
-    if request.method == "POST":
-        try:
-            emp.pagerNumber = request.form.get("pagerNumber")
-            emp.firstName = request.form.get("firstName")
-            emp.middleName = request.form.get("middleName")
-            emp.lastName = request.form.get("lastName")
-            emp.licenseNumber = request.form.get("licenseNumber")
-
-            role = request.form.get("role")
-            emp.isDoctor = 1 if role == "doctor" else 0
-            emp.isNurse = 1 if role == "nurse" else 0
-
-            db.session.commit()
-            flash("Employee updated successfully!", "success")
-            return redirect(url_for("employees"))
-
-        except Exception as e:
-            db.session.rollback()
-            flash(f"Error updating employee: {str(e)}", "danger")
-
-    return render_template("edit_employee.html", emp=emp)
+# ---------------- EMPLOYEE ROUTES -----------------
 
 @app.route('/employees')
-def view_employees():
-    employees = Employee.query.order_by(Employee.employeeID).all()
-    columns = [col.name for col in Employee.__table__.columns]
+def employees():
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    return render_template("employees.html", employees=all_emps, employee=None)
 
-    content = """
-    <h1>Employees</h1>
-    <p><a href="/add-employee" style="padding: 8px 15px; background: #28a745; color: white; 
-        text-decoration: none; border-radius: 3px;">Add New Employee</a></p>
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
-            <thead>
-                <tr style="background: #007bff; color: white;">
-    """
+@app.route('/employees/<int:emp_id>')
+def employee_detail(emp_id):
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    emp = Employee.query.get(emp_id)
+    return render_template("employees.html", employees=all_emps, employee=emp)
 
-    for col in columns:
-        content += f'<th style="padding: 10px; border: 1px solid #ddd;">{col}</th>'
-    content += "<th style='padding:10px;border:1px solid #ddd;'>Actions</th></tr></thead><tbody>"
-
-    for emp in employees:
-        content += "<tr>"
-        for col in columns:
-            content += f"<td style='padding:10px;border:1px solid #ddd;'>{getattr(emp, col)}</td>"
-
-        content += f"""
-            <td style='padding:10px;border:1px solid #ddd;'>
-                <a href="/edit-employee/{emp.employeeID}" 
-                   style="margin-right:10px;">Edit</a>
-                <a href="/delete-employee/{emp.employeeID}" 
-                   style="color:red;">Delete</a>
-            </td>
-        </tr>
-        """
-
-    content += "</tbody></table></div>"
-
-    return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
-
-from datetime import date
-
-@app.route('/billing', methods=['GET', 'POST'])
-def billing():
-    # --- INSERT NEW BILLING INVOICE ---
-    if request.method == 'POST':
-        try:
-            enc_id = request.form['encounterID']
-            pat_id = request.form['patientID']
-            policy = request.form['policyNumber']
-            subtotal = request.form['subTotal'] or 0
-
-            new_invoice = BillingInvoice(
-                encounterID=enc_id,
-                patientID=pat_id,
-                policyNumber=policy,
-                invoiceDate=date.today(),  # auto-fill today
-                subTotal=subtotal,
-                billingStatus='draft'
-            )
-
-            db.session.add(new_invoice)
-            db.session.commit()
-            flash("Billing invoice created!", "success")
-
-        except Exception as e:
-            db.session.rollback()
-            flash(f"Error: {str(e)}", "danger")
-
-            # DELETE INVOICE
-    if request.method == 'POST' and request.form.get("action") == "delete":
-        try:
-            inv_id = request.form.get("invoiceID")
-            to_delete = BillingInvoice.query.get(inv_id)
-
-            if to_delete:
-                db.session.delete(to_delete)
-                db.session.commit()
-                flash("Invoice deleted successfully!", "success")
-            else:
-                flash("Invoice not found.", "danger")
-
-        except Exception as e:
-            db.session.rollback()
-            flash(f"Error deleting invoice: {str(e)}", "danger")
-
-
-    # --- FETCH DATA FOR DROPDOWNS ---
-    patients = Patient.query.order_by(Patient.lastName).all()
-    encounters = Encounter.query.order_by(Encounter.encounterID).all()
-    policies = Insurance.query.order_by(Insurance.policyNumber).all()
-
-    # --- FETCH EXISTING INVOICES ---
-    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
-
-    return render_template(
-        'billing.html',
-        invoices=invoices,
-        patients=patients,
-        encounters=encounters,
-        policies=policies
-    )
-
-@app.route("/billing/edit/<int:invoice_id>", methods=["GET", "POST"])
-def edit_invoice(invoice_id):
-    invoice = BillingInvoice.query.get(invoice_id)
-
-    if not invoice:
-        flash("Invoice not found.", "danger")
-        return redirect(url_for("billing"))
-
-    patients = Patient.query.order_by(Patient.lastName).all()
-    encounters = Encounter.query.order_by(Encounter.encounterID).all()
-    policies = Insurance.query.order_by(Insurance.policyNumber).all()
-
+@app.route('/employees/add', methods=['GET', 'POST'])
+def add_employee():
     if request.method == "POST":
         try:
-            invoice.patientID = request.form["patientID"]
-            invoice.encounterID = request.form["encounterID"]
-            invoice.policyNumber = request.form["policyNumber"]
-            invoice.subTotal = request.form["subTotal"]
-            invoice.billingStatus = request.form["billingStatus"]
-
+            emp = Employee(
+                pagerNumber=request.form['pagerNumber'],
+                firstName=request.form['firstName'],
+                middleName=request.form.get('middleName'),
+                lastName=request.form['lastName'],
+                licenseNumber=request.form['licenseNumber'],
+                isDoctor=1 if request.form.get("role") == "Doctor" else 0,
+                isNurse=1 if request.form.get("role") == "Nurse" else 0
+            )
+            db.session.add(emp)
             db.session.commit()
-            flash("Invoice updated!", "success")
-            return redirect(url_for("billing"))
-
+            return redirect("/employees")
         except Exception as e:
             db.session.rollback()
-            flash(f"Error updating invoice: {str(e)}", "danger")
+            flash(str(e), "danger")
+    return render_template("add_employee.html")
 
-    return render_template(
-        "edit_billing.html",
-        invoice=invoice,
-        patients=patients,
-        encounters=encounters,
-        policies=policies,
-    )
+
+
+# ---------------- BILLING ROUTES -----------------
+
+@app.route('/billing')
+def billing():
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    return render_template("billing_invoice.html", invoices=invoices, invoice=None)
+
+@app.route('/billing/<int:invoice_id>')
+def billing_detail(invoice_id):
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    invoice = BillingInvoice.query.get(invoice_id)
+    return render_template("billing_invoice.html", invoices=invoices, invoice=invoice)
+
+@app.route('/billing/create', methods=['GET', 'POST'])
+def create_invoice():
+    if request.method == "POST":
+        try:
+            new_inv = BillingInvoice(
+                encounterID=request.form['encounterID'],
+                patientID=request.form['patientID'],
+                policyNumber=request.form['policyNumber'],
+                invoiceDate=datetime.today(),
+                subTotal=request.form['subTotal'],
+                billingStatus='draft'
+            )
+            db.session.add(new_inv)
+            db.session.commit()
+            return redirect("/billing")
+        except Exception as e:
+            db.session.rollback()
+            flash(str(e), "danger")
+
+    patients = Patient.query.all()
+    return render_template("billing_invoice.html", invoices=[], invoice=None, patients=patients)
 
 
 # generate unique patient id using uuid
@@ -293,9 +158,7 @@ def generate_patient_id():
 
 @app.route('/')
 def index():
-    content = "<h1>flask is running!</h1><p>use nav bar to test if db connection works or view patients</p>"
-    # this finds '{% block content %}{% endblock %}' in base.html and replaces it with whatever we set it as ^
-    return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
+    return render_template("home.html")
 
 # test database connection
 @app.route('/test-db')

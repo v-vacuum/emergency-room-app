@@ -1,46 +1,58 @@
-<!doctype html>
-<html>
-    <head>
-        <title>ER Database App</title>
-        <style>
-            * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-            }
-            body {
-                font-family: Arial, sans-serif;
-            }
-            nav {
-                background-color: #333;
-                padding: 15px;
-                margin-bottom: 20px;
-            }
-            nav a {
-                color: white;
-                text-decoration: none;
-                margin-right: 20px;
-                padding: 8px 12px;
-                border-radius: 4px;
-                transition: background-color 0.3s;
-            }
-            nav a:hover {
-                background-color: #555;
-            }
-            .container {
-                padding: 20px;
-                max-width: 1200px;
-                margin: 0 auto;
-            }
-        </style>
-    </head>
-    <body>
-        <nav>
-            <a href="/">test flask/home</a>
-            <a href="/test-db">test db</a>
-            <a href="/patients">view patients</a>
-            <a href="/add-patient">add patient</a>
-        </nav>
-        <div class="container">{% block content %}{% endblock %}</div>
-    </body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>ER Database</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #e9eef3;
+        }
+
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 200px;
+            height: 100vh;
+            background: #233646;
+            padding-top: 20px;
+            color: white;
+        }
+
+        .sidebar a {
+            display: block;
+            padding: 14px 20px;
+            color: white;
+            text-decoration: none;
+            font-size: 16px;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: #f28c28;
+        }
+
+        .content {
+            margin-left: 200px;
+            padding: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <a href="/rooms">Rooms</a>
+        <a href="/patients">Patients</a>
+        <a href="/encounters">Encounters</a>
+        <a href="/employees">Employees</a>
+        <a href="/billing">Billing</a>
+        <a href="/medinv">Medinv</a>
+    </div>
+
+    <div class="content">
+        {% block content %}{% endblock %}
+    </div>
+</body>
 </html>
