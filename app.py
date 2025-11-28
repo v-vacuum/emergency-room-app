@@ -378,7 +378,7 @@ def generate_medDisp():
         stock_amount = request.args.get('amount')
 
         # fetch employees to show in dropdown
-        employees = Employee.query.order_by(Employee.employeeID).all()
+        employees = Employee.query.order_by(Employee.firstName).all()
         doctors = Employee.query.filter_by(isDoctor=1).order_by(Employee.firstName).all()
 
         #fetch all patients for prescribed by dov
