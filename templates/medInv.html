@@ -8,7 +8,7 @@
         </div>
     </div>
     <div class="window-content">
-        <!--drpp down to filter encounter by status, calls filterEncounters() on change -->
+        <!--search bar -->
         <div class="filter-container">
             <input
                 type="text"
@@ -57,6 +57,61 @@
             </p>
             {% endif %}
         </div>
+    </div>
+</div>
+
+<div class="window">
+    <div class="window-header">
+        <h3>Dispense History</h3>
+    </div>
+    <div class="window-content" id="encounterInfo">
+        <!--search bar -->
+        <div class="filter-container">
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchMedicine()"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
+        </div>
+
+        <div id="medInventoryList">
+            {% if medDisp %} {% for dispensed in medDisp %}
+            <!--is a list item that uses it's id to select encounter -->
+            <div
+                class="list-item"
+                id="medDisp-{{ dispensed.dispByEmployeeID }}"
+            >
+                <div>
+                    <!--this is what the item looks like on the list, strong means the big bold text -->
+                    <strong>{{dispensed.medName}}</strong>
+                </div>
+                <!--this is the subtext -->
+                <div class="list-item-text">
+                    Date: {{ dispensed.dispTime }} | Employee: {{
+                    dispensed.dispByEmployeeID }}
+                </div>
+                <div class="list-item-text">
+                    Amount: {{ dispensed.amount }} | Strength: {{
+                    dispensed.strength }}
+                </div>
+            </div>
+            <!--if there are no medicine then it shows this -->
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No medicine found
+            </p>
+            {% endif %}
+        </div>
+
+        <p style="text-align: center; color: #7f8c8d; margin-top: 50px"></p>
     </div>
 </div>
 
