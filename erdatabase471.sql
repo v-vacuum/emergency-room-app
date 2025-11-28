@@ -325,8 +325,8 @@ DROP TABLE IF EXISTS `insurance`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `insurance` (
   `patientID` VARCHAR(11) NOT NULL,
-  `policyNumber` int(11) NOT NULL,
-  `memberID` int(10) NOT NULL,
+  `policyNumber` BIGINT(11) NOT NULL,
+  `memberID` BIGINT(10) NOT NULL,
   `memberName` VARCHAR(50) NOT NULL,
   `companyName` VARCHAR(50) NOT NULL,
   `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
@@ -360,7 +360,7 @@ DROP TABLE IF EXISTS `invoiceAdjustment`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `invoiceAdjustment` (
   `encounterID` VARCHAR(10) NOT NULL,
-  `policyNumber` int NOT NULL,
+  `policyNumber` BIGINT NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
   `invoiceID` int NOT NULL,
   `coverageProvided` DECIMAL(10,2) DEFAULT 0,
