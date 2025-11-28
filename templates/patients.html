@@ -217,7 +217,163 @@
                             : '<p style="color: #7f8c8d;">No emergency contacts on file</p>'
                     }
                 </div>
-            `;
+
+            <div style="display: flex;
+                        justify-content: space-between;
+                        align: center;
+                        margin-top: 30px; margin-bottom: 15px;" >
+                <h3 style="color: #2c3e50;">
+                    Insurances
+                </h3>
+                <button onclick="openInsuranceForm()"
+                        style="background-color: #7f8c8d;
+                                color: white;
+                                border-width: 0px;
+                                border-radius: 3px;
+                                width: 100px; max-width: 100px; height: 25px;
+                                cursor: pointer; ">
+                                Add insurance
+                </button>
+            </div>
+
+            <div id="insurances">
+                ${
+                    patient.insurances && patient.insurances.length > 0
+                        ? patient.insurances
+                              .map(
+                                  (insurance) => `
+                        <div style="padding: 10px;
+                                    background: #f8f9fa;
+                                    margin-bottom: 10px;
+                                    border-radius: 3px;">
+                            <div style="display: flex;
+                                        justify-content: space-between;">
+                                <strong>
+                                    ${insurance.companyName}
+                                </strong><br>
+                                <span style="color: #666">
+                                    Policy number: ${insurance.policyNumber}
+                                </span>
+                            </div>
+
+                            <div style="display: flex;
+                                        justify-content: space-between;">
+                                <span style="color: #666;">
+                                    ${insurance.memberName || "N/A"}
+                                </span>
+                                <span style="color: #666;">
+                                    Membership ID: ${insurance.memberID || "N/A"}
+                                </span>
+                            </div>
+
+                            <p style="color: #666;
+                                margin-top: 5px;">
+                                Coverage available: ${insurance.coverageAvailable || "0"}
+                            </p>
+                        </div>
+                    `,
+                              )
+                              .join("")
+                        : '<p style="color: #7f8c8d;">No insurances on file</p>'
+                }
+            </div>
+
+            <!-- this is the form popup -->
+            <div class="form-popup" id="insuranceForm">
+                <form method="POST" action="/add-insurance" class="form-container">
+                    <div style="margin-bottom: 15px">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                            >Patient ID</label
+                        >
+                        <input
+                            type="text"
+                            name="patientID"
+                            value="${patient.patientID}"
+                            readonly
+                        />
+                    </div>
+
+                    <div style="margin-bottom: 15px">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                            >Company name<span style="color: red">*</span></label
+                        >
+                        <input
+                            type="text"
+                            name="companyName"
+                            required
+                            maxlength="50"
+                            style="
+                                width: 100%;
+                                padding: 8px;
+                                border: 1px solid #ddd;
+                                border-radius: 3px;
+                            "
+                        />
+                    </div>
+
+                    <div style="margin-bottom: 15px">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                            >Policy number<span style="color: red">*</span></label
+                        >
+                        <input
+                            type="text"
+                            name="policyNumber"
+                            required
+                            pattern="[0-9]{11}"
+                            title="Field must be 11 digits long"
+                            style="
+                                width: 100%;
+                                padding: 8px;
+                                border: 1px solid #ddd;
+                                border-radius: 3px;
+                            "
+                        />
+                    </div>
+
+                    <div style="margin-bottom: 15px">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                            >Member name<span style="color: red">*</span></label
+                        >
+                        <input
+                            type="text"
+                            name="memberName"
+                            required
+                            maxlength="50"
+                            style="
+                                width: 100%;
+                                padding: 8px;
+                                border: 1px solid #ddd;
+                                border-radius: 3px;
+                            "
+                        />
+                    </div>
+
+                    <div style="margin-bottom: 15px">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                            >Member ID<span style="color: red">*</span></label
+                        >
+                        <input
+                            type="text"
+                            name="memberID"
+                            required
+                            pattern="[0-9]{10}"
+                            title="Field must be 10 digits long"
+                            style="
+                                width: 100%;
+                                padding: 8px;
+                                border: 1px solid #ddd;
+                                border-radius: 3px;
+                            "
+                        />
+                    </div>
+
+                    <div class="window-controls">
+                        <button type="submit" style="background: #e67e22">Submit</button>
+                        <button onclick="closeInsuranceForm()">Close</button>
+                    </div>
+                </form>
+            </div>
+        `;
         }
 
         function createEncounter() {
@@ -226,6 +382,14 @@
                 window.location.href =
                     "/add-encounters?patientId=" + selectedPatientId;
             }
+        }
+
+        function openInsuranceForm() {
+            document.getElementById("insuranceForm").style.display = "flex"; // Show the form
+        }
+
+        function closeInsuranceForm() {
+            document.getElementById("insuranceForm").style.display = "none"; // Hide the form
         }
 
         function searchPatients() {
