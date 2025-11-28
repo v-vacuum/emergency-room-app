@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="window">
+    <div class="window-header">
+        <h3>Transfers / ER Handoffs</h3>
+        <div class="window-controls">
+            <button onclick="window.location.href='{{ url_for('add_transfer') }}'">+</button>
+        </div>
+    </div>
+    <div class="window-content">
+        <div id="transfersList">
+            {% if transfers %}
+                {% for handoff, encounter, patient, ambulance in transfers %}
+                <div class="list-item">
+                    <strong>
+                        Handoff ID: {{ handoff.handoffID or 'N/A' }}
+                    </strong>
+                    <div class="list-item-text">
+                        Encounter: {{ encounter.encounterID }}
+                        | Patient: {{ patient.patientID }} ({{ patient.lastName }}, {{ patient.firstName }})
+                        | Ambulance: {{ ambulance.licenseNo if ambulance else 'N/A' }}
+                        | Time:
+                        {{ handoff.handoffTime.strftime('%Y/%m/%d %H:%M') if handoff.handoffTime else 'N/A' }}
+                        | Hospital: {{ handoff.hospitalTransferName or 'N/A' }}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                    No transfers found
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- simple right-hand window so layout matches other pages -->
+<div class="window">
+    <div class="window-header">
+        <h3>Transfer Info</h3>
+    </div>
+    <div class="window-content">
+        </p>
+    </div>
+</div>
+
+{% endblock %}

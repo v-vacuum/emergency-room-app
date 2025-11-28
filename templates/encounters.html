@@ -18,18 +18,23 @@
                 <option value="discharge">Discharge</option>
             </select>
         </div>
-        <!--list of encounters if filled using jinja -->
+
         <div id="encountersList">
-            {% if encounters %} {% for encounter in encounters %}
-            <!--is a list item that uses it's id to select encounter -->
+            {% if encounters %} {% for encounter, patient in encounters %}
             <div
                 class="list-item"
                 onclick="selectEncounter('{{ encounter.encounterID }}')"
                 id="encounter-{{ encounter.encounterID }}"
             >
+                <!-- LINE 1: patient ID in bold -->
                 <div>
-                    <!--this is what the item looks like on the list, strong means the big bold text -->
-                    <strong>ID: {{ encounter.patientID}}</strong>
+                    <strong>{{ patient.patientID }}</strong>
+                </div>
+                <!-- LINE 2: patient name in bold -->
+                <div>
+                    <strong
+                        >{{ patient.lastName }}, {{ patient.firstName }}</strong
+                    >
                 </div>
                 <!--this is the subtext -->
                 <div class="list-item-text">
@@ -38,7 +43,6 @@
                     encounter.encounterStatus }} | Triage: {{
                     encounter.triageLevel }}
                 </div>
-                <!--if there are no encounters then it shows this -->
             </div>
             {% endfor %} {% else %}
             <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
@@ -54,7 +58,6 @@
     <div class="window-header">
         <h3>Encounter Info</h3>
     </div>
-    <!--placeholder before you see anything -->
     <div class="window-content" id="encounterInfo">
         <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
             Select an encounter to view details
@@ -64,7 +67,7 @@
 
 <!--script that outlines how interactions work on right page -->
 <script>
-    //keeps tracks of currently selected encounter
+    // keeps track of currently selected encounter
     let selectedEncounterId = null;
 
     function selectEncounter(encounterId) {
@@ -76,7 +79,7 @@
             if (prevSelected) prevSelected.classList.remove("selected");
         }
 
-        // add orange highlight to one clicked
+        // add orange highlight to clicked one
         const selected = document.getElementById("encounter-" + encounterId);
         if (selected) selected.classList.add("selected");
         selectedEncounterId = encounterId;
@@ -85,11 +88,9 @@
         fetch("/encounter-details/" + encounterId)
             .then((response) => response.json()) //this is where it takes the json to display
             .then((data) => {
-                //display data in right window using this function below
                 displayEncounterInfo(data);
             })
             .catch((error) => {
-                //catch error
                 document.getElementById("encounterInfo").innerHTML =
                     '<p style="color: #e74c3c;">Error loading encounter details</p>';
             });
@@ -129,7 +130,7 @@
         `;
     }
 
-    //filter encounters when you change the dropdown
+    // filter encounters by status (left pane dropdown)
     function filterEncounters() {
         const filterValue = document.getElementById("filterSelect").value;
         const items = document.querySelectorAll(".list-item");

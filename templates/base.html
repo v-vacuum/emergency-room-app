@@ -3,6 +3,7 @@
     <head>
         <title>ER Database App</title>
         <style>
+            /*this is the css, or what styling/colour stuff and how it looks*/
             * {
                 margin: 0;
                 padding: 0;
@@ -10,37 +11,302 @@
             }
             body {
                 font-family: Arial, sans-serif;
+                height: 100vh;
+                overflow: hidden; /*make it so that it takes up whole screen and prevent scrolling*/
             }
-            nav {
-                background-color: #333;
-                padding: 15px;
-                margin-bottom: 20px;
+
+            .main-container {
+                /*containter hold sidebar and content side by side*/
+                display: flex;
+                height: 100vh;
             }
-            nav a {
+
+            /* sidebar styles */
+            .sidebar {
+                width: 200px;
+                background-color: #2c3e50;
                 color: white;
-                text-decoration: none;
-                margin-right: 20px;
-                padding: 8px 12px;
-                border-radius: 4px;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .sidebar-item {
+                padding: 15px 20px;
+                cursor: pointer;
                 transition: background-color 0.3s;
+                border-left: 3px solid transparent;
             }
-            nav a:hover {
-                background-color: #555;
+
+            .sidebar-item:hover {
+                /*darkens on hover*/
+                background-color: #34495e;
             }
-            .container {
+
+            .sidebar-item.active {
+                /*turns orange when is selected*/
+                background-color: #e67e22;
+                border-left: 3px solid #d35400;
+            }
+
+            /* big content area that includes the two panels */
+            .content-area {
+                flex: 1;
+                display: flex;
+                gap: 10px;
+                padding: 10px;
+                background-color: #ecf0f1;
+            }
+
+            /* each window takes half the space */
+            .window {
+                flex: 1;
+                background-color: white;
+                border-radius: 5px;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+
+            .window-header {
+                /*grey bar at the top*/
+                background-color: #bdc3c7;
+                padding: 10px 15px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 1px solid #95a5a6;
+            }
+
+            .window-header h3 {
+                font-size: 14px;
+                font-weight: normal;
+            }
+
+            .window-controls {
+                /*controls like the + button goes in top right of window header*/
+                display: flex;
+                gap: 5px;
+            }
+
+            .window-controls button {
+                background-color: #7f8c8d;
+                border: none;
+                color: white;
+                padding: 5px 10px;
+                border-radius: 3px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            .window-controls button:hover {
+                background-color: #5d6d7e;
+            }
+
+            .window-content {
+                /*window content is the main scollable area in each window*/
+                flex: 1;
+                padding: 15px;
+                overflow-y: auto;
+            }
+
+            /* filter dropdown @top of left window*/
+            .filter-container {
+                margin-bottom: 15px;
+            }
+
+            .filter-container select {
+                padding: 8px;
+                border: 1px solid #bdc3c7;
+                border-radius: 3px;
+                width: 150px;
+            }
+
+            /* list items */
+            .list-item {
+                padding: 12px;
+                border-bottom: 1px solid #ecf0f1;
+                cursor: pointer;
+                transition: background-color 0.2s;
+            }
+
+            .list-item:hover {
+                background-color: #f8f9fa;
+            }
+
+            .list-item.selected {
+                background-color: #e67e22;
+                color: white;
+            }
+
+            .list-item-text {
+                /*secondary text under the item that is small and grey*/
+                font-size: 13px;
+                color: #555;
+            }
+
+            .list-item.selected .list-item-text {
+                /*item needs to turn white when selected so you can see tetxt*/
+                color: white;
+            }
+
+            .list-button {
+                gap: 5px;
+                float: right;
+                transform: translateY(-20%);
+            }
+
+            .list-button button {
+                background-color: #7f8c8d;
+                border: none;
+                color: white;
+                padding: 5px 10px;
+                border-radius: 3px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            /* flash messages appear in top right corner*/
+            .flash-messages {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 1000;
+                max-width: 400px;
+            }
+
+            .alert {
+                /*allert box*/
+                padding: 12px 20px;
+                margin-bottom: 10px;
+                border-radius: 4px;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            }
+
+            .alert-success {
+                /*success alert is green*/
+                background-color: #27ae60;
+                color: white;
+            }
+
+            .alert-danger {
+                /*red alert*/
+                background-color: #e74c3c;
+                color: white;
+            }
+
+            /* popup form that is hidden by default */
+            .form-popup {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background-color: rgba(0, 0, 0, 0.4);
+                justify-content: center;
+                align-items: center;
+                z-index: 2000;
+            }
+
+            /* styles for the form container within the popup */
+            .form-container {
+                background-color: white;
+                width: 80%;
+                max-width: 500px;
                 padding: 20px;
-                max-width: 1200px;
-                margin: 0 auto;
+                border-radius: 8px;
+                border: 1px solid #bdc3c7;
+                box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+                font-family: Arial, sans-serif;
+            }
+
+            /*styles for the other stuff in the popup*/
+            .form-container input,
+            .form-container select,
+            .form-container textarea {
+                width: 100%;
+                padding: 10px;
+                margin-bottom: 12px;
+                border: 1px solid #bdc3c7;
+                border-radius: 5px;
+                font-size: 14px;
             }
         </style>
     </head>
     <body>
-        <nav>
-            <a href="/">test flask/home</a>
-            <a href="/test-db">test db</a>
-            <a href="/patients">view patients</a>
-            <a href="/add-patient">add patient</a>
-        </nav>
-        <div class="container">{% block content %}{% endblock %}</div>
+        <!-- flash messages display at the top right when you do stuff like add a patient , this is the html-->
+        {% with messages = get_flashed_messages(with_categories=true) %} {% if
+        messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %} {% endwith %}
+
+        <div class="main-container">
+            <!-- sidebar on left -->
+            <div class="sidebar">
+                <!-- each sidebar item checks if its the active page and highlights accordingly -->
+                <!-- each item of sidebar below  -->
+
+                <div
+                    class="sidebar-item {% if request.endpoint == 'rooms' %}active{% endif %}"
+                    onclick="window.location.href='/rooms'"
+                >
+                    Rooms
+                </div>
+                <div
+                    class="sidebar-item {% if request.endpoint == 'view_patients' %}active{% endif %}"
+                    onclick="window.location.href='/patients'"
+                >
+                    Patients
+                </div>
+                <div
+                    class="sidebar-item {% if request.endpoint == 'encounters' %}active{% endif %}"
+                    onclick="window.location.href='/encounters'"
+                >
+                    Encounters
+                </div>
+                <div
+                    class="sidebar-item {% if request.endpoint == 'employees' %}active{% endif %}"
+                    onclick="window.location.href='/employees'"
+                >
+                    Employees
+                </div>
+                <div
+                    class="sidebar-item {% if request.endpoint == 'medinv' %}active{% endif %}"
+                    onclick="window.location.href='/medinv'"
+                >
+                    Medinv
+                </div>
+
+                <div
+                    class="sidebar-item {% if request.endpoint == 'transfers' %}active{% endif %}"
+                    onclick="window.location.href='/transfers'"
+                >
+                    Transfers
+                </div>
+
+            </div>
+
+            <!-- content area with two panes, this is only the base so it has the side bar and empty right area only basically -->
+            <!-- when you make a new page, you add the two panes on your own and append it, just look at paitents for eg. -->
+
+            <div class="content-area">{% block content %}{% endblock %}</div>
+        </div>
+
+        <script>
+            //this is javascript script
+            // autohide flash message after 5 seconds, make it fade smoothly out
+            setTimeout(function () {
+                const flashMessages = document.querySelector(".flash-messages");
+                if (flashMessages) {
+                    flashMessages.style.transition = "opacity 0.5s";
+                    flashMessages.style.opacity = "0";
+                    setTimeout(() => flashMessages.remove(), 500);
+                }
+            }, 5000);
+        </script>
     </body>
 </html>
+
+
