@@ -271,16 +271,20 @@ def insert_emergency_contacts(conn, patient_ids):
     conn.commit()
     cur.close()
 
-def insert_erhandoff(conn, ambulances):
+def insert_erhandoff(conn, ambulances, encounters):
     data = []
     for _ in range(N_ERHANDOFF):
         lic, _, _ = random.choice(ambulances)
-        data.append((lic, random.choice(HOSPITAL_NAMES), random_past_datetime(90),
-                     fake.sentence(nb_words=10) if random.random() < 0.7 else None))
+        enc_id, pat_id = random.choice(encounters)
+        data.append((lic, 
+                     random.choice(HOSPITAL_NAMES), 
+                     random_past_datetime(90),
+                     fake.sentence(nb_words=10) if random.random() < 0.7 else None, 
+                     pat_id, enc_id))
     cur = conn.cursor()
     cur.executemany("""
-        INSERT INTO ERHandoff (licenseNo, hospitalName, handOffTime, notes)
-        VALUES (%s,%s,%s,%s)
+        INSERT INTO ERHandoff (licenseNo, hospitalName, handOffTime, notes, patientID, encounterID)
+        VALUES (%s,%s,%s,%s, %s, %s)
     """, data)
     conn.commit()
     cur.execute("SELECT handOffID, licenseNo FROM ERHandoff")
@@ -412,7 +416,7 @@ def main():
         insert_invoice_adjustments(conn, invoices)
 
         print("Inserting emergency contacts..."); insert_emergency_contacts(conn, patients)
-        print("Inserting ER handoffs..."); handoffs = insert_erhandoff(conn, ambulances)
+        print("Inserting ER handoffs..."); handoffs = insert_erhandoff(conn, ambulances, encounters)
         print("Inserting delivers & resultsIn..."); insert_delivers_and_resultsin(conn, ambulances, encounters, handoffs)
 
         print("Inserting medication inventory..."); medinv = insert_med_inventory(conn)

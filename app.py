@@ -99,6 +99,39 @@ class MedDisp(db.Model):
         ),
     )
 
+class Ambulance(db.Model):
+    __tablename__ = 'ambulance'
+
+    # match DB: VARCHAR(8), composite PK on (licenseNo, paramedicName)
+    licenseNo = db.Column(db.String(8), primary_key=True)
+    paramedicName = db.Column(db.String(50), primary_key=True)
+
+    # DB: unitCode is INT(4) – using Integer is fine
+    unitCode = db.Column(db.Integer, nullable=False)
+    
+
+# define the ERHandoff model
+class ERHandoff(db.Model):
+    __tablename__ = 'ERHandoff'
+
+    handoffID = db.Column('handOffID', db.Integer, primary_key=True, autoincrement=True)
+
+    # encounterID = db.Column(
+    #     db.String(10),
+    #     db.ForeignKey('encounter.encounterID'),
+    #     nullable=False
+    # )
+
+    licenseNo = db.Column(db.String(8), primary_key=True, nullable=False)
+    handoffTime = db.Column('handOffTime', db.DateTime)
+    hospitalName = db.Column(db.String(100))
+    notes = db.Column(db.Text)
+    patientID = db.Column(db.String(11))
+    encounterID = db.Column(db.String(10))
+
+    # encounter = db.relationship('Encounter', backref='erhandoffs')
+
+
 class PrescribedByDoc(db.Model):
     __tablename__ = 'prescribedByDoc'
 
@@ -274,13 +307,19 @@ def add_patient():
 @app.route('/encounters')
 def encounters():
     try:
-        # get all encounters from database
-#order by time because the most recent people are who matter
-        encounters = Encounter.query.order_by(Encounter.checkInTime.desc()).all()
-        return render_template('encounters.html', encounters=encounters)
+        # get Encounters + their Patients
+        results = (
+            db.session.query(Encounter, Patient)
+            .join(Patient, Encounter.patientID == Patient.patientID)
+            .order_by(Encounter.checkInTime.desc())
+            .all()
+        )
+        # results is a list of (Encounter, Patient) tuples
+        return render_template('encounters.html', encounters=results)
     except Exception as e:
         flash(f'Error loading encounters: {str(e)}', 'danger')
         return render_template('encounters.html', encounters=[])
+
 
 #api endpoint for encoujter details
 # called when you click an encounter in list
@@ -302,6 +341,108 @@ def encounter_details(encounter_id):
             return jsonify({'error': 'Encounter not found'}), 404
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/transfers')
+def transfers():
+    try:
+        # join ERHandoff with Encounter, Patient, Ambulance so we can show useful
+        # ERhandoff encounter id issue here
+        results = (
+            db.session.query(ERHandoff, Encounter, Patient, Ambulance)
+            .join(Encounter, ERHandoff.encounterID == Encounter.encounterID)
+            .join(Patient, Encounter.patientID == Patient.patientID)
+            .outerjoin(Ambulance, ERHandoff.licenseNo == Ambulance.licenseNo)
+            .order_by(ERHandoff.handoffTime.desc())
+            .all()
+        )
+        # results is a list of tuples (handoff, encounter, patient, ambulance)
+        return render_template('transfers.html', transfers=results)
+    except Exception as e:
+        flash(f'Error loading transfers: {str(e)}', 'danger')
+        return render_template('transfers.html', transfers=[])
+
+
+@app.route('/add-transfer', methods=['GET', 'POST'])
+def add_transfer():
+    if request.method == 'POST':
+        try:
+            # patient selected from popup
+            patient_id = request.form.get('patientID')
+
+            # ambulance data
+            paramedic_name = request.form.get('paramedicName')
+            license_no = request.form.get('licenseNo')
+            unit_code = request.form.get('unitCode')
+
+            # ER handoff extras (optional)
+            is_er_handoff = request.form.get('isERHandoff') == 'on'
+            hospital_name = request.form.get('hospitalTransferName') or None
+            notes = request.form.get('notes') or None
+
+            # allow user to override time; if empty, use now
+            handoff_time_str = request.form.get('handoffTime')
+            if handoff_time_str:
+                handoff_time = datetime.strptime(handoff_time_str, '%Y-%m-%dT%H:%M')
+            else:
+                handoff_time = datetime.now()
+
+            # basic validation
+            if not (patient_id and paramedic_name and license_no and unit_code):
+                flash('Please select a patient and fill all ambulance fields.', 'danger')
+                patients = Patient.query.order_by(Patient.patientID).all()
+                return render_template('add_transfer.html', patients=patients)
+
+            # 1) create a NEW encounter for this transfer
+            new_encounter = Encounter(
+                encounterID=generate_encounter_id(),
+                patientID=patient_id,
+                triageLevel='5',              # default triage level for transfers
+                checkInTime=handoff_time,     # use transfer time as check-in
+                encounterStatus='waiting',    # or another default if you prefer
+                arrivalMode='transfer'        # mark this as created from a transfer
+            )
+            db.session.add(new_encounter)
+
+            # 2) upsert ambulance (find by license plate)
+            ambulance = Ambulance.query.filter_by(licenseNo=license_no).first()
+            if ambulance:
+                ambulance.paramedicName = paramedic_name
+                ambulance.unitCode = unit_code
+            else:
+                ambulance = Ambulance(
+                    licenseNo=license_no,
+                    unitCode=unit_code,
+                    paramedicName=paramedic_name
+                )
+                db.session.add(ambulance)
+
+            # 3) always create an ERHandoff row to represent this transfer
+            new_handoff = ERHandoff(
+                # encounterID=new_encounter.encounterID,
+                licenseNo=license_no,
+                paramedicName=paramedic_name,  # 🔹 add this
+                hospitalName=hospital_name if is_er_handoff else None,
+                handoffTime=handoff_time,
+                notes=notes if is_er_handoff else None
+            )
+
+            db.session.add(new_handoff)
+
+            db.session.commit()
+            flash('Transfer saved successfully.', 'success')
+            # after save, go back to Transfers page
+            return redirect(url_for('transfers'))
+
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error saving transfer: {str(e)}', 'danger')
+            patients = Patient.query.order_by(Patient.patientID).all()
+            return render_template('add_transfer.html', patients=patients)
+
+    # GET: we only need patients for the popup
+    patients = Patient.query.order_by(Patient.patientID).all()
+    return render_template('add_transfer.html', patients=patients)
 
 #place holder
 @app.route('/add-encounters', methods=['GET', 'POST'])

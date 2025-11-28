@@ -297,11 +297,14 @@ CREATE TABLE `ERHandoff` (
   `hospitalName` VARCHAR(50) NOT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
+  `patientID` VARCHAR(11) NOT NULL,
+  `encounterID` VARCHAR(10) NOT NULL,
 
   -- ERHandoff is a weak entity of ambulance
   PRIMARY KEY (`handOffID`, `licenseNo`),
 
-  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
   
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -570,6 +573,7 @@ CREATE TABLE `triagedByNurse` (
 -- Dumping data for table `triagedByNurse`
 --
 
+
 LOCK TABLES `triagedByNurse` WRITE;
 /*!40000 ALTER TABLE `triagedByNurse` DISABLE KEYS */;
 /*!40000 ALTER TABLE `triagedByNurse` ENABLE KEYS */;
@@ -585,3 +589,4 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2025-10-22 21:36:23
+
