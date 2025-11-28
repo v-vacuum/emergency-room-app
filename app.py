@@ -439,7 +439,7 @@ def generate_medDisp():
         new_disp = MedDisp(
             dispByEmployeeID=emp_id,
             adminMethod=adminMethod,
-            dispTime=datetime.now().date(),
+            dispTime=datetime.now(),
             medName=medName,
             strength=strength,
             dosageForm=dosageForm,
