@@ -278,6 +278,14 @@
                 >
                     Medinv
                 </div>
+
+                <div
+                    class="sidebar-item {% if request.endpoint == 'transfers' %}active{% endif %}"
+                    onclick="window.location.href='/transfers'"
+                >
+                    Transfers
+                </div>
+
             </div>
 
             <!-- content area with two panes, this is only the base so it has the side bar and empty right area only basically -->
@@ -300,3 +308,5 @@
         </script>
     </body>
 </html>
+
+

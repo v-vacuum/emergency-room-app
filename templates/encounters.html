@@ -1,15 +1,19 @@
 {% extends 'base.html' %} {% block content %}
-<!-- left window : hold the list of encounters (is handed off sorted by time descending fyi) -->
+<!-- LEFT WINDOW : list of encounters -->
 <div class="window">
     <div class="window-header">
         <h3>Encounters</h3>
         <div class="window-controls">
             <!-- plus button to add new encounter -->
-            <button onclick="window.location.href='{{ url_for('add_encounters') }}'">+</button>
+            <button
+                onclick="window.location.href='{{ url_for('add_encounters') }}'"
+            >
+                +
+            </button>
         </div>
     </div>
     <div class="window-content">
-        <!--drpp down to filter encounter by status, calls filterEncounters() on change -->
+        <!-- drop down to filter encounters by status -->
         <div class="filter-container">
             <select id="filterSelect" onchange="filterEncounters()">
                 <option value="all">All Encounters</option>
@@ -18,27 +22,31 @@
                 <option value="discharge">Discharge</option>
             </select>
         </div>
-        <!--list of encounters if filled using jinja -->
+
         <div id="encountersList">
-            {% if encounters %} {% for encounter in encounters %}
-            <!--is a list item that uses it's d to select encounter -->
+            {% if encounters %} {% for encounter, patient in encounters %}
             <div
                 class="list-item"
                 onclick="selectEncounter('{{ encounter.encounterID }}')"
                 id="encounter-{{ encounter.encounterID }}"
             >
+                <!-- LINE 1: patient ID in bold -->
                 <div>
-                    <!--this is what the item looks like on the list, strong means the big bold text -->
-                    <strong>ID: {{ encounter.patientID}}</strong>
+                    <strong>{{ patient.patientID }}</strong>
                 </div>
-                <!--this is the subtext -->
+                <!-- LINE 2: patient name in bold -->
+                <div>
+                    <strong
+                        >{{ patient.lastName }}, {{ patient.firstName }}</strong
+                    >
+                </div>
+                <!-- LINE 3: small grey text with time / status / triage -->
                 <div class="list-item-text">
                     {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if
                     encounter.checkInTime else 'N/A' }} | Status: {{
                     encounter.encounterStatus }} | Triage: {{
                     encounter.triageLevel }}
                 </div>
-                <!--if there are no encounters then it shows this -->
             </div>
             {% endfor %} {% else %}
             <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
@@ -49,12 +57,11 @@
     </div>
 </div>
 
-<!-- right window -->
+<!-- RIGHT WINDOW : encounter details -->
 <div class="window">
     <div class="window-header">
         <h3>Encounter Info</h3>
     </div>
-    <!--placeholder before you see anything -->
     <div class="window-content" id="encounterInfo">
         <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
             Select an encounter to view details
@@ -62,9 +69,9 @@
     </div>
 </div>
 
-<!--script that outlines how interactions work on right page -->
+<!-- SCRIPT : behaviour for selecting/filtering encounters -->
 <script>
-    //keeps tracks of currently selected encounter
+    // keeps track of currently selected encounter
     let selectedEncounterId = null;
 
     function selectEncounter(encounterId) {
@@ -76,28 +83,25 @@
             if (prevSelected) prevSelected.classList.remove("selected");
         }
 
-        // add orange highlight to one clicked
+        // add orange highlight to clicked one
         const selected = document.getElementById("encounter-" + encounterId);
         if (selected) selected.classList.add("selected");
         selectedEncounterId = encounterId;
 
         // load encounter details
         fetch("/encounter-details/" + encounterId)
-            .then((response) => response.json()) //this is where it takes the json to display
+            .then((response) => response.json())
             .then((data) => {
-                //display data in right window using this function below
                 displayEncounterInfo(data);
             })
             .catch((error) => {
-                //catch error
                 document.getElementById("encounterInfo").innerHTML =
                     '<p style="color: #e74c3c;">Error loading encounter details</p>';
             });
     }
 
     function displayEncounterInfo(encounter) {
-        //this is format to show the json we pass through on right page
-        const infoDiv = document.getElementById("encounterInfo"); //shows all encounterfields in a table, had help with this online
+        const infoDiv = document.getElementById("encounterInfo");
         infoDiv.innerHTML = `
             <h2 style="margin-bottom: 20px; color: #2c3e50;">Encounter Details</h2>
             <table style="width: 100%; border-collapse: collapse;">
@@ -129,18 +133,15 @@
         `;
     }
 
-    //filter encounters when you change the dropdown
+    // filter encounters by status (left pane dropdown)
     function filterEncounters() {
         const filterValue = document.getElementById("filterSelect").value;
         const items = document.querySelectorAll(".list-item");
 
-        //loop through all enconter items
         items.forEach((item) => {
             if (filterValue === "all") {
-                //show everything if all is selected
                 item.style.display = "block";
             } else {
-                //otherwise check if stsatus matches the filter
                 const text = item.textContent.toLowerCase();
                 if (text.includes("status: " + filterValue)) {
                     item.style.display = "block";
