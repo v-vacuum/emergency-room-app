@@ -217,7 +217,7 @@
                             : '<p style="color: #7f8c8d;">No emergency contacts on file</p>'
                     }
                 </div>
-    
+
             <div style="display: flex;
                         justify-content: space-between;
                         align: center;
@@ -226,7 +226,7 @@
                     Insurances
                 </h3>
                 <button onclick="openInsuranceForm()"
-                        style="background-color: #7f8c8d; 
+                        style="background-color: #7f8c8d;
                                 color: white;
                                 border-width: 0px;
                                 border-radius: 3px;
@@ -235,17 +235,16 @@
                                 Add insurance
                 </button>
             </div>
-        
+
             <div id="insurances">
                 ${
-                    patient.insurances &&
-                    patient.insurances.length > 0
+                    patient.insurances && patient.insurances.length > 0
                         ? patient.insurances
                               .map(
                                   (insurance) => `
                         <div style="padding: 10px;
-                                    background: #f8f9fa; 
-                                    margin-bottom: 10px; 
+                                    background: #f8f9fa;
+                                    margin-bottom: 10px;
                                     border-radius: 3px;">
                             <div style="display: flex;
                                         justify-content: space-between;">
@@ -257,9 +256,9 @@
                                 </span>
                             </div>
 
-                            <div style="display: flex; 
+                            <div style="display: flex;
                                         justify-content: space-between;">
-                                <span style="color: #666;"> 
+                                <span style="color: #666;">
                                     ${insurance.memberName || "N/A"}
                                 </span>
                                 <span style="color: #666;">
@@ -267,7 +266,7 @@
                                 </span>
                             </div>
 
-                            <p style="color: #666; 
+                            <p style="color: #666;
                                 margin-top: 5px;">
                                 Coverage available: ${insurance.coverageAvailable || "0"}
                             </p>
@@ -377,21 +376,21 @@
         `;
         }
 
-    function createEncounter() {
-        //switches page to the create encounter page, and also passes the patient id to that page
-        if (selectedPatientId) {
-            window.location.href =
-                "/add-encounter?patientId=" + selectedPatientId;
+        function createEncounter() {
+            //switches page to the create encounter page, and also passes the patient id to that page
+            if (selectedPatientId) {
+                window.location.href =
+                    "/add-encounters?patientId=" + selectedPatientId;
+            }
         }
-    }
 
-    function openInsuranceForm() {
-        document.getElementById("insuranceForm").style.display = "flex"; // Show the form
-    }
+        function openInsuranceForm() {
+            document.getElementById("insuranceForm").style.display = "flex"; // Show the form
+        }
 
-    function closeInsuranceForm() {
-        document.getElementById("insuranceForm").style.display = "none"; // Hide the form
-    }
+        function closeInsuranceForm() {
+            document.getElementById("insuranceForm").style.display = "none"; // Hide the form
+        }
 
         function searchPatients() {
             //search pateitns
