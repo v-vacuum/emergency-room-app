@@ -81,14 +81,15 @@ class MedInv(db.Model):
 #define med disp
 class MedDisp(db.Model):
     __tablename__ = 'medDisp'
-
-    dispByEmployeeID = Column(Integer, primary_key=True, nullable=False)
+    medDispID = Column(Integer, primary_key=True, autoincrement=True)
+    dispByEmployeeID = Column(Integer, nullable=False)
     adminMethod = Column(Text, default='Not specified')
-    dispTime = Column(Date)
+    dispTime = Column(DateTime)
+    amount = Column(Integer, default=0)
     #weak entity, so these are part of composite key
-    medName = Column(String(100), primary_key=True, nullable=False)
-    strength = Column(Integer, primary_key=True, nullable=False)
-    dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
+    medName = Column(String(100), nullable=False)
+    strength = Column(Integer, nullable=False)
+    dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), nullable=False)
 
     #foreign key constraints?
     __table_args__ = (
