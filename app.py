@@ -1,6 +1,7 @@
+import random
 from flask import Flask, render_template_string, render_template, request, redirect, url_for, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import text, ForeignKey
 import os
 from dotenv import load_dotenv
 import uuid
@@ -50,11 +51,25 @@ class Patient(db.Model):
 class EmergencyContact(db.Model):
     __tablename__ = 'emergencyContact'
 
-# using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
-# but each contact name must be unique per patient
+    # using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
+    # but each contact name must be unique per patient
     patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
     contactName = Column(String(50))
     contactPhoneNo = Column(Integer, primary_key=True, nullable=False)
+
+class Insurance(db.Model):
+    __tablename__ = 'insurance'
+
+    # Insurance is a weak entity of patient entity
+    # Composite PK using patientID (FK from patient entity) and policy number 
+    #   - A patient may have multiple insurances, given they provide multiple policy numbers.
+    patientID = db.Column(db.String(11), db.ForeignKey("patient.patientID"), primary_key = True, nullable = False)
+    policyNumber = db.Column(db.Integer, primary_key = True) 
+    memberID = db.Column(db.Integer, nullable = False)
+    memberName = db.Column(db.String(50), nullable = False)
+    companyName = db.Column(db.String(50), nullable = False)
+    #   coverageAvailable should be adjusted if coverage is provided for billingInvoice
+    coverageAvailable = db.Column(db.Numeric(10, 2))
 
 # define encounter model
 class Encounter(db.Model):
@@ -214,6 +229,7 @@ def patient_details(patient_id):
         if patient:
             # get emergency contacts for this patient
             contacts = EmergencyContact.query.filter_by(patientID=patient_id).all()
+            insurances = Insurance.query.filter_by(patientID=patient_id).all()
 
             #return everything as son so javascript can display
             return jsonify({
@@ -230,7 +246,17 @@ def patient_details(patient_id):
                 'emergencyContacts': [{
                     'contactName': contact.contactName,
                     'contactPhoneNo': str(contact.contactPhoneNo) if contact.contactPhoneNo else None
-                } for contact in contacts]
+                } for contact in contacts],
+
+                'insurances': [{
+                    'patientID' : insurance.patientID,
+                    'policyNumber' : insurance.policyNumber,
+                    'memberID' : insurance.memberID, 
+                    'memberName' : insurance.memberName,
+                    'companyName' : insurance.companyName,
+                    'coverageAvailable' : insurance.coverageAvailable if insurance.coverageAvailable else None
+                } for insurance in insurances]
+
             })
         else:
             return jsonify({'error': 'Patient not found'}), 404
@@ -697,6 +723,45 @@ def add_emergency_contact():
     except Exception as e:
         db.session.rollback()
         flash(f"Error adding emergency contact: {str(e)}", "danger")
+        return redirect(url_for('view_patients'))
+#this is not a page, but is used to add new medicine into the system
+@app.route('/add-insurance', methods=['POST'])
+def add_insurance():
+    try:
+        patientID = request.form.get('patientID')
+        policyNumber = int(request.form.get('policyNumber'))
+        memberID = int(request.form.get('memberID'))
+        memberName = request.form.get('memberName')
+        companyName = request.form.get('companyName')
+
+        #check for existing medicine
+        existing = Insurance.query.filter_by(
+            patientID=patientID,
+            policyNumber=policyNumber
+        ).first()
+
+        if existing: #if there is already an existing medicine, the update
+            msg = "Insurance already exists."
+        else:
+            # create new row
+            new_insurance = Insurance(
+                patientID=patientID,
+                policyNumber=policyNumber,
+                memberID=memberID,
+                memberName=memberName,
+                companyName=companyName,
+                coverageAvailable=random.randint(1, 10000)
+            )
+            db.session.add(new_insurance)
+            msg = "New insurance added."
+        db.session.commit()
+
+        flash(msg, "success")
+        return redirect(url_for('view_patients'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error adding insurance: {str(e)}", "danger")
         return redirect(url_for('view_patients'))
 
 if __name__ == '__main__':
