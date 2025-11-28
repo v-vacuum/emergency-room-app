@@ -6,6 +6,10 @@ from dotenv import load_dotenv
 import uuid
 from datetime import datetime
 
+from sqlalchemy.sql import Nullable
+from sqlalchemy import Column, Integer, String, BigInteger, Text, Enum, Date, DateTime, ForeignKeyConstraint, ForeignKey
+from sqlalchemy.sql.base import CompileState
+
 # load environment variables from .env file
 load_dotenv()
 app = Flask(__name__)
@@ -30,16 +34,16 @@ db = SQLAlchemy(app)
 class Patient(db.Model):
     __tablename__ = 'patient'
 
-    patientID = db.Column(db.String(11), primary_key=True)
-    firstName = db.Column(db.String(50), nullable=False)
-    middleName = db.Column(db.String(50))
-    lastName = db.Column(db.String(50), nullable=False)
-    address = db.Column(db.String(200), nullable=False)
-    phoneNumber = db.Column(db.BigInteger)
-    medHistory = db.Column(db.Text)
-    healthCareNo = db.Column(db.Integer)
-    sex = db.Column(db.Enum('male', 'female', 'intersex', 'other'), nullable=False)
-    dob = db.Column(db.Date, nullable=False)
+    patientID = Column(String(11), primary_key=True)
+    firstName = Column(String(50), nullable=False)
+    middleName = Column(String(50))
+    lastName = Column(String(50), nullable=False)
+    address = Column(String(200), nullable=False)
+    phoneNumber = Column(Integer)
+    medHistory = Column(Text)
+    healthCareNo = Column(Integer)
+    sex = Column(Enum('male', 'female', 'intersex', 'other'), nullable=False)
+    dob = Column(Date, nullable=False)
 
 # define emergency contact model
 class EmergencyContact(db.Model):
@@ -47,20 +51,95 @@ class EmergencyContact(db.Model):
 
 # using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
 # but each contact name must be unique per patient
-    patientID = db.Column(db.String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
-    contactName = db.Column(db.String(50), primary_key=True)
-    contactPhoneNo = db.Column(db.Integer)
+    patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
+    contactName = Column(String(50), primary_key=True)
+    contactPhoneNo = Column(Integer)
 
 # define encounter model
 class Encounter(db.Model):
     __tablename__ = 'encounter'
 
-    encounterID = db.Column(db.String(10), primary_key=True)
-    patientID = db.Column(db.String(11), db.ForeignKey('patient.patientID'), nullable=False)
-    triageLevel = db.Column(db.Enum('1', '2', '3', '4', '5'), default='5')
-    checkInTime = db.Column(db.DateTime)
-    encounterStatus = db.Column(db.Enum('checked in', 'waiting', 'seen', 'discharge'), default='waiting')
-    arrivalMode = db.Column(db.Enum('walk in', 'ambulance', 'transfer'), default='walk in')
+    encounterID = Column(String(10), primary_key=True)
+    patientID = Column(String(11), db.ForeignKey('patient.patientID'), nullable=False)
+    triageLevel = Column(Enum('1', '2', '3', '4', '5'), default='5')
+    checkInTime = Column(DateTime)
+    encounterStatus = Column(Enum('checked in', 'waiting', 'seen', 'discharge'), default='waiting')
+    arrivalMode = Column(Enum('walk in', 'ambulance', 'transfer'), default='walk in')
+
+#define medinv
+class MedInv(db.Model):
+    __tablename__ = 'medInv'
+
+    medName = Column(String(100), primary_key=True, nullable=False)
+    strength = Column(BigInteger, primary_key=True, nullable=False)
+    dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
+    cost = Column(db.Numeric(10,2), default=0) #decimal 10 digits, 2 after decimal point
+    expiry = Column(Date)
+    amount = Column(Integer, default=0)
+
+#define med disp
+class MedDisp(db.Model):
+    __tablename__ = 'medDisp'
+
+    dispByEmployeeID = Column(Integer, primary_key=True, nullable=False)
+    adminMethod = Column(Text, default='Not specified')
+    dispTime = Column(Date)
+    #weak entity, so these are part of composite key
+    medName = Column(String(100), primary_key=True, nullable=False)
+    strength = Column(BigInteger, primary_key=True, nullable=False)
+    dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
+
+    #foreign key constraints?
+    __table_args__ = (
+        db.ForeignKeyConstraint(
+            ['medName', 'strength', 'dosageForm'],
+            ['medInv.medName', 'medInv.strength', 'medInv.dosageForm']
+        ),
+    )
+
+
+
+class Ambulance(db.Model):
+    __tablename__ = 'ambulance'
+
+    # match DB: VARCHAR(8), composite PK on (licenseNo, paramedicName)
+    licenseNo = db.Column(db.String(8), primary_key=True)
+    paramedicName = db.Column(db.String(50), primary_key=True)
+
+    # DB: unitCode is INT(4) – using Integer is fine
+    unitCode = db.Column(db.Integer, nullable=False)
+
+    # (optional) if you later want ambulanceStatus, you can add:
+    ambulanceStatus = db.Column(
+        db.Enum('occupied', 'maintenance', 'outOfService'),
+        default='outOfService'
+    )
+
+
+
+# define the ERHandoff model
+class ERHandoff(db.Model):
+    __tablename__ = 'ERHandoff'
+
+    handoffID = db.Column('handOffID', db.Integer, primary_key=True, autoincrement=True)
+
+    encounterID = db.Column(
+        db.String(10),
+        db.ForeignKey('encounter.encounterID'),
+        nullable=False
+    )
+
+
+    licenseNo = db.Column(db.String(8), nullable=False)
+    paramedicName = db.Column(db.String(50), nullable=False)
+
+    handoffTime = db.Column('handOffTime', db.DateTime)
+    hospitalTransferName = db.Column(db.String(100))
+    notes = db.Column(db.Text)
+
+    encounter = db.relationship('Encounter', backref='erhandoffs')
+
+
 
 # generate unique patient id using uuid
 def generate_patient_id():
@@ -137,15 +216,13 @@ def add_patient():
             first_name = request.form.get('firstName')
             middle_name = request.form.get('middleName') or None
             last_name = request.form.get('lastName')
-            address = request.form.get('address') or None
+            address = request.form.get('address')
 
             # handle phone number, convert to int or None
             # need to check if it empty string before convering to int
             phone_number = request.form.get('phoneNumber')
             if phone_number and phone_number.strip():
                 phone_number = int(phone_number)
-            else:
-                phone_number = None
 
             med_history = request.form.get('medHistory') or None
 
@@ -153,8 +230,6 @@ def add_patient():
             health_care_no = request.form.get('healthCareNo')
             if health_care_no and health_care_no.strip():
                 health_care_no = int(health_care_no)
-            else:
-                health_care_no = None
 
             sex = request.form.get('sex')
             dob = request.form.get('dob')
@@ -196,13 +271,19 @@ def add_patient():
 @app.route('/encounters')
 def encounters():
     try:
-        # get all encounters from database
-#order by time because the most recent people are who matter
-        encounters = Encounter.query.order_by(Encounter.checkInTime.desc()).all()
-        return render_template('encounters.html', encounters=encounters)
+        # get Encounters + their Patients
+        results = (
+            db.session.query(Encounter, Patient)
+            .join(Patient, Encounter.patientID == Patient.patientID)
+            .order_by(Encounter.checkInTime.desc())
+            .all()
+        )
+        # results is a list of (Encounter, Patient) tuples
+        return render_template('encounters.html', encounters=results)
     except Exception as e:
         flash(f'Error loading encounters: {str(e)}', 'danger')
         return render_template('encounters.html', encounters=[])
+
 
 #api endpoint for encoujter details
 # called when you click an encounter in list
@@ -271,6 +352,108 @@ def add_encounters():
                            page_name='Add Encounter',
                            patients=patients)
 
+
+@app.route('/transfers')
+def transfers():
+    try:
+        # join ERHandoff with Encounter, Patient, Ambulance so we can show useful info
+        results = (
+            db.session.query(ERHandoff, Encounter, Patient, Ambulance)
+            .join(Encounter, ERHandoff.encounterID == Encounter.encounterID)
+            .join(Patient, Encounter.patientID == Patient.patientID)
+            .outerjoin(Ambulance, ERHandoff.licenseNo == Ambulance.licenseNo)
+            .order_by(ERHandoff.handoffTime.desc())
+            .all()
+        )
+        # results is a list of tuples (handoff, encounter, patient, ambulance)
+        return render_template('transfers.html', transfers=results)
+    except Exception as e:
+        flash(f'Error loading transfers: {str(e)}', 'danger')
+        return render_template('transfers.html', transfers=[])
+
+
+@app.route('/add-transfer', methods=['GET', 'POST'])
+def add_transfer():
+    if request.method == 'POST':
+        try:
+            # patient selected from popup
+            patient_id = request.form.get('patientID')
+
+            # ambulance data
+            paramedic_name = request.form.get('paramedicName')
+            license_no = request.form.get('licenseNo')
+            unit_code = request.form.get('unitCode')
+
+            # ER handoff extras (optional)
+            is_er_handoff = request.form.get('isERHandoff') == 'on'
+            hospital_name = request.form.get('hospitalTransferName') or None
+            notes = request.form.get('notes') or None
+
+            # allow user to override time; if empty, use now
+            handoff_time_str = request.form.get('handoffTime')
+            if handoff_time_str:
+                handoff_time = datetime.strptime(handoff_time_str, '%Y-%m-%dT%H:%M')
+            else:
+                handoff_time = datetime.now()
+
+            # basic validation
+            if not (patient_id and paramedic_name and license_no and unit_code):
+                flash('Please select a patient and fill all ambulance fields.', 'danger')
+                patients = Patient.query.order_by(Patient.patientID).all()
+                return render_template('add_transfer.html', patients=patients)
+
+            # 1) create a NEW encounter for this transfer
+            new_encounter = Encounter(
+                encounterID=generate_encounter_id(),
+                patientID=patient_id,
+                triageLevel='5',              # default triage level for transfers
+                checkInTime=handoff_time,     # use transfer time as check-in
+                encounterStatus='waiting',    # or another default if you prefer
+                arrivalMode='transfer'        # mark this as created from a transfer
+            )
+            db.session.add(new_encounter)
+
+            # 2) upsert ambulance (find by license plate)
+            ambulance = Ambulance.query.filter_by(licenseNo=license_no).first()
+            if ambulance:
+                ambulance.paramedicName = paramedic_name
+                ambulance.unitCode = unit_code
+            else:
+                ambulance = Ambulance(
+                    licenseNo=license_no,
+                    unitCode=unit_code,
+                    paramedicName=paramedic_name
+                )
+                db.session.add(ambulance)
+
+            # 3) always create an ERHandoff row to represent this transfer
+            new_handoff = ERHandoff(
+                encounterID=new_encounter.encounterID,
+                licenseNo=license_no,
+                paramedicName=paramedic_name,  # 🔹 add this
+                hospitalTransferName=hospital_name if is_er_handoff else None,
+                handoffTime=handoff_time,
+                notes=notes if is_er_handoff else None
+            )
+
+            db.session.add(new_handoff)
+
+            db.session.commit()
+            flash('Transfer saved successfully.', 'success')
+            # after save, go back to Transfers page
+            return redirect(url_for('transfers'))
+
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error saving transfer: {str(e)}', 'danger')
+            patients = Patient.query.order_by(Patient.patientID).all()
+            return render_template('add_transfer.html', patients=patients)
+
+    # GET: we only need patients for the popup
+    patients = Patient.query.order_by(Patient.patientID).all()
+    return render_template('add_transfer.html', patients=patients)
+
+
 # more placeholders
 @app.route('/rooms')
 def rooms():
@@ -282,8 +465,122 @@ def employees():
 
 @app.route('/medinv')
 def medinv():
-    return render_template('placeholder.html', page_name='Medical Inventory')
+    try:
+        medInv = MedInv.query.order_by(MedInv.medName).all()
+        return render_template('medInv.html', medInv=medInv)
+    except Exception as e:
+        flash(f'Error loading medicine: {str(e)}', 'danger')
+        return render_template('medInv.html', medInv=[])
 
+@app.route('/generate-medDisp', methods=['GET', 'POST'])
+def generate_medDisp():
+    if request.method == 'POST':
+        try:
+            # generate unique patient id
+            patient_id = generate_patient_id()
+
+            # get form data
+            # .get() returns None if the field doens't exist
+            first_name = request.form.get('firstName')
+            middle_name = request.form.get('middleName') or None
+            last_name = request.form.get('lastName')
+            address = request.form.get('address') or None
+
+            # handle phone number, convert to int or None
+            # need to check if it empty string before convering to int
+            phone_number = request.form.get('phoneNumber')
+            if phone_number and phone_number.strip():
+                phone_number = int(phone_number)
+            else:
+                phone_number = None
+
+            med_history = request.form.get('medHistory') or None
+
+            # handle health care number convert to int or None
+            health_care_no = request.form.get('healthCareNo')
+            if health_care_no and health_care_no.strip():
+                health_care_no = int(health_care_no)
+            else:
+                health_care_no = None
+
+            sex = request.form.get('sex')
+            dob = request.form.get('dob')
+
+            # create new patient object, does not save to db just creates the python object
+            new_patient = Patient(
+                patientID=patient_id,
+                firstName=first_name,
+                middleName=middle_name,
+                lastName=last_name,
+                address=address,
+                phoneNumber=phone_number,
+                medHistory=med_history,
+                healthCareNo=health_care_no,
+                sex=sex,
+                dob=dob
+            )
+
+            # add to database and commit
+            # this actually saves to db
+            db.session.add(new_patient)
+            db.session.commit()
+
+            # show success message and redirect
+            flash(f'Patient added successfully! Patient ID: {patient_id}', 'success')
+            return redirect(url_for('view_patients'))
+
+        except Exception as e:
+            # rollback in case of error (undoes any changes)
+            db.session.rollback()
+            # show error message if something went wrong
+            flash(f'Error adding patient: {str(e)}', 'danger')
+
+    # show the form (GET request)
+    return render_template('generate_medDisp.html')
+
+#this is not a page, but is used to add new medicine into the system
+@app.route('/add-medicine', methods=['POST'])
+def add_medicine():
+    try:
+        medName = request.form.get('medName')
+        strength = int(request.form.get('strength'))
+        dosageForm = request.form.get('dosageForm')
+        cost = request.form.get('cost')
+        expiry = request.form.get('expiry')
+        amount = int(request.form.get('amount'))
+
+        #check for existing medicine
+        existing = MedInv.query.filter_by(
+            medName=medName,
+            strength=strength,
+            dosageForm=dosageForm
+        ).first()
+
+        if existing: #if there is already an existing medicine, the update
+        #we're going to add amount on top, and update the cost to newest cost
+            existing.cost = cost
+            existing.expiry = expiry
+            existing.amount += amount
+            msg = "Medicine updated."
+        else:
+            # create new row
+            new_med = MedInv(
+                medName=medName,
+                strength=strength,
+                dosageForm=dosageForm,
+                cost=cost,
+                expiry=expiry,
+                amount=amount
+            )
+            db.session.add(new_med)
+            msg = "New medicine added."
+        db.session.commit()
+
+        flash(msg, "success")
+        return redirect(url_for('medinv'))
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True)
