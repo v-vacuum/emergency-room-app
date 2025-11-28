@@ -513,6 +513,50 @@ def add_medicine():
         flash(f"Error adding medicine: {str(e)}", "danger")
         return redirect(url_for('medinv'))
 
+@app.route('/add-emergency-contact', methods=['POST'])
+def add_emergency_contact():
+    try:
+        patientID = request.form.get('patientID')
+        contactName = request.form.get('contactName', '').strip()
+        contactPhoneNumber = request.form.get('contactPhoneNumber')
+
+        #check if patient exists
+        if not patientID:
+            flash("No patient selected.", "danger")
+            return redirect(url_for('view_patients'))
+
+        #check phone nubmer is proper length
+        if not contactPhoneNumber or len(contactPhoneNumber) != 10 or not contactPhoneNumber.isdigit():
+            flash("Please enter a valid 10-digit phone number.", "danger")
+            return redirect(url_for('view_patients'))
+        contactPhoneNumber = int(contactPhoneNumber)
+
+        #check for duplicate phone number for this speicifc patietn
+        existing = EmergencyContact.query.filter_by(
+            patientID=patientID,
+            contactPhoneNo=contactPhoneNumber
+        ).first()
+
+        if existing:
+            flash("This phone number is already registered as an emergency contact for this patient.", "danger")
+            return redirect(url_for('view_patients'))
+
+        # Create new emergency contact
+        new_contact = EmergencyContact(
+            patientID=patientID,
+            contactName=contactName or "Unnamed Contact",
+            contactPhoneNo=contactPhoneNumber
+        )
+
+        db.session.add(new_contact)
+        db.session.commit()
+
+        flash(f"Emergency contact added!", "success")
+        return redirect(url_for('view_patients'))
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error adding emergency contact: {str(e)}", "danger")
+        return redirect(url_for('view_patients'))
 
 if __name__ == '__main__':
     app.run(debug=True)
