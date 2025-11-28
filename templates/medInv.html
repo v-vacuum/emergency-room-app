@@ -8,19 +8,19 @@
         </div>
     </div>
     <div class="window-content">
-        <!--drpp down to filter encounter by status, calls filterEncounters() on change -->
+        <!--search bar for medicine -->
         <div class="filter-container">
             <input
                 type="text"
-                id="searchInput"
-                placeholder="Search..."
-                onkeyup="searchMedicine()"
+                id="searchInventory"
+                placeholder="Search Inventory..."
+                onkeyup="searchInventory()"
                 style="
                     padding: 8px;
                     border: 1px solid #bdc3c7;
                     border-radius: 3px;
                     margin-left: 10px;
-                    width: 200px;
+                    width: 220px;
                 "
             />
         </div>
@@ -34,8 +34,10 @@
                     <strong>{{ medicine.medName}}</strong>
                 </div>
                 <div class="list-button">
-                    <!-- plus button to add new encounter -->
-                    <button onclick="window.location.href='/generate-medDisp'">
+                    <!-- plus button to create a medicine dispense, pass the information through link-->
+                    <button
+                        onclick="window.location.href='/generate-medDisp?medName={{ medicine.medName }}&strength={{ medicine.strength }}&dosageForm={{ medicine.dosageForm }}&amount={{ medicine.amount }}'"
+                    >
                         Dispense Medicine
                     </button>
                 </div>
@@ -55,6 +57,60 @@
             </p>
             {% endif %}
         </div>
+    </div>
+</div>
+
+<div class="window">
+    <div class="window-header">
+        <h3>Dispense History</h3>
+    </div>
+    <div class="window-content" id="encounterInfo">
+        <!--search bar for dispens history-->
+        <div class="filter-container">
+            <input
+                type="text"
+                id="searchDispensed"
+                placeholder="Search Dispense History..."
+                onkeyup="searchDispensed()"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 220px;
+                "
+            />
+        </div>
+        <div id="medDispensedList">
+            {% if medDisp %} {% for dispensed in medDisp %}
+            <!--is a list item that uses it's id to select encounter -->
+            <div
+                class="list-item"
+                id="medDisp-{{ dispensed.dispByEmployeeID }}"
+            >
+                <div>
+                    <!--this is what the item looks like on the list, strong means the big bold text -->
+                    <strong>{{dispensed.medName}}</strong>
+                </div>
+                <!--this is the subtext -->
+                <div class="list-item-text">
+                    Date: {{ dispensed.dispTime }} | Employee: {{
+                    dispensed.dispByEmployeeID }}
+                </div>
+                <div class="list-item-text">
+                    Amount Dispensed: {{ dispensed.amount }} | Strength: {{
+                    dispensed.strength }}
+                </div>
+            </div>
+            <!--if there are no medicine then it shows this -->
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No medicine found
+            </p>
+            {% endif %}
+        </div>
+
+        <p style="text-align: center; color: #7f8c8d; margin-top: 50px"></p>
     </div>
 </div>
 
@@ -178,23 +234,27 @@
 </div>
 
 <script>
-    function searchMedicine() {
-        //search medicine
-        const searchValue = document
-            .getElementById("searchInput")
-            .value.toLowerCase();
-        const items = document.querySelectorAll(".list-item");
+    function searchInventory() {
+        const input = document.getElementById("searchInventory");
+        const filter = input.value.toLowerCase();
+        const items = document.querySelectorAll("#medInventoryList .list-item");
 
         items.forEach((item) => {
             const text = item.textContent.toLowerCase();
-            if (text.includes(searchValue)) {
-                item.style.display = "block";
-            } else {
-                item.style.display = "none";
-            }
+            item.style.display = text.includes(filter) ? "block" : "none";
         });
     }
 
+    function searchDispensed() {
+        const input = document.getElementById("searchDispensed");
+        const filter = input.value.toLowerCase();
+        const items = document.querySelectorAll("#medDispensedList .list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            item.style.display = text.includes(filter) ? "block" : "none";
+        });
+    }
     function openForm() {
         document.getElementById("medicineForm").style.display = "flex"; // Show the form
     }
