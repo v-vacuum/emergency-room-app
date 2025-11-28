@@ -1,198 +1,230 @@
 {% extends 'base.html' %} {% block content %}
-<!-- centers everything in the middle instead of following base -->
-<div style="max-width: 700px; margin: 0 auto; padding: 20px">
-    <h1>Add New Patient</h1>
 
-    <form method="POST" style="max-width: 600px; margin: 20px 0">
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >First Name <span style="color: red">*</span></label
+<div class="window">
+    <div class="window-header">
+        <h3>Dispense Medicine</h3>
+        <div class="window-controls">
+            <button
+                type="button"
+                onclick="history.back()"
+                style="background: #7f8c8d"
             >
-            <input
-                type="text"
-                name="firstName"
-                required
-                maxlength="100"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
+                ← Back
+            </button>
         </div>
+    </div>
 
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Middle Name</label
-            >
-            <input
-                type="text"
-                name="middleName"
-                maxlength="100"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Last Name <span style="color: red">*</span></label
-            >
-            <input
-                type="text"
-                name="lastName"
-                required
-                maxlength="100"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Address</label
-            >
-            <input
-                type="text"
-                name="address"
-                maxlength="255"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Phone Number</label
-            >
-            <input
-                type="tel"
-                name="phoneNumber"
-                pattern="[0-9]{10}"
-                placeholder="1234567890"
-                maxlength="10"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-            <small style="color: #666">Enter 10 digit phone number</small>
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Medical History</label
-            >
-            <textarea
-                name="medHistory"
-                rows="4"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            ></textarea>
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Health Care Number</label
-            >
-            <input
-                type="number"
-                name="healthCareNo"
-                min="0"
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Sex <span style="color: red">*</span></label
-            >
-            <select
-                name="sex"
-                required
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            >
-                <option value="">-- Select --</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="intersex">Intersex</option>
-                <option value="other">Other</option>
-            </select>
-        </div>
-
-        <div style="margin-bottom: 15px">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Date of Birth <span style="color: red">*</span></label
-            >
-            <input
-                type="date"
-                name="dob"
-                required
-                style="
-                    width: 100%;
-                    padding: 8px;
-                    border: 1px solid #ddd;
-                    border-radius: 3px;
-                "
-            />
-        </div>
-
-        <button
-            type="submit"
-            style="
-                padding: 10px 20px;
-                background: #e67e22;
-                color: white;
-                border: none;
-                border-radius: 3px;
-                cursor: pointer;
-                font-size: 16px;
-            "
+    <div class="window-content">
+        <form
+            method="POST"
+            action="/generate-medDisp"
+            style="max-width: 500px; margin: 0 auto"
         >
-            Add Patient
-        </button>
-        <a
-            href="/medInv"
-            style="
-                margin-left: 10px;
-                padding: 10px 20px;
-                background: #6c757d;
-                color: white;
-                text-decoration: none;
-                border-radius: 3px;
-                display: inline-block;
-            "
-            >Cancel</a
-        >
-    </form>
-    {% endblock %}
+            <!-- midden fields to pass medicine info -->
+            <input type="hidden" name="medName" value="{{ medName }}" />
+            <input type="hidden" name="strength" value="{{ strength }}" />
+            <input type="hidden" name="dosageForm" value="{{ dosageForm }}" />
+
+            <!-- medicine summary -->
+            <div
+                style="
+                    background: #f8f9fa;
+                    padding: 15px;
+                    border-radius: 6px;
+                    border-left: 4px solid #e67e22;
+                    margin-bottom: 25px;
+                "
+            >
+                <p style="margin: 0; font-size: 16px">
+                    <strong>Dispensing:</strong><br />
+                    {{ medName }} — Strength: {{ strength }} Form: {{ dosageForm
+                    }}
+                </p>
+                <small style="color: #555">
+                    Available in inventory: {{ stock_amount }}
+                </small>
+            </div>
+
+            <!-- paitnet disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Patient <span style="color: red">*</span>
+                </label>
+                <select
+                    name="patientID"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Patient --</option>
+                    {% for patient in patients %}
+                    <option value="{{ patient.patientID }}">
+                        {{ patient.firstName }} {{ patient.lastName }} - {{
+                        patient.patientID }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- employee disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Prescribed by (Doctor) <span style="color: red">*</span>
+                </label>
+                <select
+                    name="prescribingDoctor"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Employee --</option>
+                    {% for doctor in doctors %}
+                    <option value="{{ doctor.employeeID }}">
+                        {{ doctor.firstName }} {{ doctor.lastName }} — {{
+                        doctor.employeeID }} (Doctor)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- employee disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Dispensed By (Employee) <span style="color: red">*</span>
+                </label>
+                <select
+                    name="employeeID"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Employee --</option>
+                    {% for emp in employees %}
+                    <option value="{{ emp.employeeID }}">
+                        {{ emp.firstName }} {{ emp.lastName }} — {{
+                        emp.employeeID }} {% if emp.isDoctor %} (Doctor){% elif
+                        emp.isNurse %} (Nurse){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- admin method -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Administration Method <span style="color: red">*</span>
+                </label>
+                <input
+                    type="text"
+                    name="adminMethod"
+                    placeholder="e.g., orally, IV, etc."
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                />
+            </div>
+
+            <!-- amount dispensed -->
+            <div style="margin-bottom: 25px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Amount to Dispense <span style="color: red">*</span>
+                </label>
+                <input
+                    type="number"
+                    name="amount"
+                    min="1"
+                    max="{{ medInv.amount if medInv else 999 }}"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                    placeholder="Enter quantity"
+                />
+                {% if medInv and medInv.amount < 10 %}
+                <small style="color: #e74c3c; font-weight: bold"
+                    >Warning: Low stock ({{ medInv.amount }} left)</small
+                >
+                {% endif %}
+            </div>
+
+            <!-- submit -->
+            <div style="text-align: center">
+                <button
+                    type="submit"
+                    style="
+                        padding: 10px 20px;
+                        background: #e67e22;
+                        color: white;
+                        border: none;
+                        border-radius: 3px;
+                        cursor: pointer;
+                        font-size: 16px;
+                    "
+                >
+                    Dispense Medicine
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
+
+{% endblock %}
