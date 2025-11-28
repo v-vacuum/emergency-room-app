@@ -49,11 +49,25 @@ class Patient(db.Model):
 class EmergencyContact(db.Model):
     __tablename__ = 'emergencyContact'
 
-# using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
-# but each contact name must be unique per patient
+    # using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
+    # but each contact name must be unique per patient
     patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
     contactName = Column(String(50), primary_key=True)
     contactPhoneNo = Column(Integer)
+
+class Insurance(db.Model):
+    __tablename__ = 'insurance'
+
+    # Insurance is a weak entity of patient entity
+    # Composite PK using patientID (FK from patient entity) and policy number 
+    #   - A patient may have multiple insurances, given they provide multiple policy numbers.
+    patientID = db.Column(db.String(11), db.ForeignKey("patient.patientID"), primary_key = True, nullable = False)
+    policyNumber = db.Column(db.Integer, primary_key = True) 
+    memberID = db.Column(db.Integer, nullable = False)
+    memberName = db.Column(db.String(50), nullable = False)
+    companyName = db.Column(db.String(50), nullable = False)
+    #   coverageAvailable should be adjusted if coverage is provided for billingInvoice
+    coverageAvailable = db.Column(db.Numeric(10, 2))
 
 # define encounter model
 class Encounter(db.Model):
@@ -136,6 +150,7 @@ def patient_details(patient_id):
         if patient:
             # get emergency contacts for this patient
             contacts = EmergencyContact.query.filter_by(patientID=patient_id).all()
+            insurances = Insurance.query.filter_by(patientID=patient_id).all()
 
             #return everything as son so javascript can display
             return jsonify({
@@ -152,7 +167,17 @@ def patient_details(patient_id):
                 'emergencyContacts': [{
                     'contactName': contact.contactName,
                     'contactPhoneNo': str(contact.contactPhoneNo) if contact.contactPhoneNo else None
-                } for contact in contacts]
+                } for contact in contacts],
+
+                'insurances': [{
+                    'patientID' : insurance.patientID,
+                    'policyNumber' : insurance.policyNumber,
+                    'memberID' : insurance.memberID, 
+                    'memberName' : insurance.memberName,
+                    'companyName' : insurance.companyName,
+                    'coverageAvailable' : insurance.coverageAvailable if insurance.coverageAvailable else None
+                } for insurance in insurances]
+
             })
         else:
             return jsonify({'error': 'Patient not found'}), 404
@@ -393,19 +418,7 @@ def add_medicine():
         flash(f"Error adding medicine: {str(e)}", "danger")
         return redirect(url_for('medinv'))
 
-class Insurance(db.Model):
-    __tablename__ = 'insurance'
 
-    patientID = db.Column(db.String(10), db.ForeignKey("patient.patientID"), nullable = False)
-    policyNumber = db.Column(db.Integer, primary_key = True) 
-    memberID = db.Column(db.Integer, nullable = False)
-    memberName = db.Column(db.String(50), nullable = False)
-    companyName = db.Column(db.String(50), nullable = False)
-    coverageAvailable = db.Column(db.Numeric(10, 2))
-
-@app.route('/view-insurance')
-def view_insurance():          
-    return 
 
 @app.route('/add-insurance')
 def add_insurance():

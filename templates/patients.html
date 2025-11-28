@@ -167,6 +167,66 @@
                         : '<p style="color: #7f8c8d;">No emergency contacts on file</p>'
                 }
             </div>
+
+            <div style="display: flex;
+                        justify-content: space-between;
+                        align: center;
+                        margin-top: 30px; margin-bottom: 15px;" >
+                <h3 style="color: #2c3e50;">
+                    Insurances
+                </h3>
+                <button id="addInsurance"
+                        style="background-color: #7f8c8d; 
+                                color: white;
+                                border-width: 0px;
+                                border-radius: 3px;
+                                width: 100px; max-width: 100px; height: 25px;">
+                                Add insurance
+                </button>
+            </div>
+        
+            <div id="insurances">
+                ${
+                    patient.insurances &&
+                    patient.insurances.length > 0
+                        ? patient.insurances
+                              .map(
+                                  (insurance) => `
+                        <div style="padding: 10px;
+                                    background: #f8f9fa; 
+                                    margin-bottom: 10px; 
+                                    border-radius: 3px;">
+                            <div style="display: flex;
+                                        justify-content: space-between;">
+                                <strong>
+                                    ${insurance.companyName}
+                                </strong><br>
+                                <span style="color: #666">
+                                    Policy number: ${insurance.policyNumber}
+                                </span>
+                            </div>
+
+                            <div style="display: flex; 
+                                        justify-content: space-between;">
+                                <span style="color: #666;"> 
+                                    ${insurance.memberName || "N/A"}
+                                </span>
+                                <span style="color: #666;">
+                                    Membership ID: ${insurance.memberID || "N/A"}
+                                </span>
+                            </div>
+
+                            <p style="color: #666; 
+                                margin-top: 5px;">
+                                Coverage available: ${insurance.coverageAvailable || "0"}
+                            </p>
+                        </div>
+                    `,
+                              )
+                              .join("")
+                        : '<p style="color: #7f8c8d;">No insurances on file</p>'
+                }
+            </div>
         `;
     }
 
