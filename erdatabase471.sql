@@ -138,7 +138,7 @@ CREATE TABLE `ambulance` (
   `paramedicName` VARCHAR(50) NOT NULL,
   `unitCode` int(4) NOT NULL,
 
-  PRIMARY KEY (`licenseNo`, `paramedicName`)
+  PRIMARY KEY (`licenseNo`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -164,8 +164,8 @@ CREATE TABLE `room` (
   `floor` enum('1', '2', '3') NOT NULL,
   `triageZone` enum('1', '2', '3', '4', '5') DEFAULT NULL,
   `roomStatus` enum('occupied', 'available') DEFAULT 'available',
-  `patientID` VARCHAR(11) NOT NULL,
-  `encounterID` VARCHAR(10) NOT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
 
   PRIMARY KEY (`roomNumber`),
 
@@ -232,14 +232,13 @@ DROP TABLE IF EXISTS `delivers`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `delivers` (
   `licenseNo` VARCHAR(20) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
   -- delivers is a relationship between ambulance and encounter
-  PRIMARY KEY (`licenseNo`, `paramedicName`, `patientID`, `encounterID`),
+  PRIMARY KEY (`licenseNo`, `patientID`, `encounterID`),
 
-  FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`),
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -295,15 +294,14 @@ DROP TABLE IF EXISTS `ERHandoff`;
 CREATE TABLE `ERHandoff` (
   `handOffID` int NOT NULL AUTO_INCREMENT,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `hospitalName` VARCHAR(50) NOT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
 
   -- ERHandoff is a weak entity of ambulance
-  PRIMARY KEY (`handOffID`, `licenseNo`, `paramedicName`),
+  PRIMARY KEY (`handOffID`, `licenseNo`),
 
-  FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`) ON UPDATE CASCADE
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
   
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -328,7 +326,7 @@ DROP TABLE IF EXISTS `insurance`;
 CREATE TABLE `insurance` (
   `patientID` VARCHAR(11) NOT NULL,
   `policyNumber` int(11) NOT NULL,
-  `memberId` int(10) NOT NULL,
+  `memberID` int(10) NOT NULL,
   `memberName` VARCHAR(50) NOT NULL,
   `companyName` VARCHAR(50) NOT NULL,
   `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
@@ -427,15 +425,17 @@ DROP TABLE IF EXISTS `medDisp`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `medDisp` (
-  `dispByEmployeeID` int NOT NULL,
-  `adminMethod` text DEFAULT ('Not specified'),
-  `dispTime` timestamp NULL DEFAULT NULL,
+  `medDispID` int NOT NULL AUTO_INCREMENT,
   `medName` VARCHAR(100) NOT NULL,
   `strength` int NOT NULL,
   `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
+  `dispByEmployeeID` int NOT NULL,
+  `amount` int DEFAULT 0,
+  `adminMethod` text DEFAULT ('Not specified'),
+  `dispTime` timestamp NULL DEFAULT NULL,
 
   -- medDisp is a weak entity of medInv
-  PRIMARY KEY (`medName`,`strength`,`dosageForm`, `dispByEmployeeID`),
+  PRIMARY KEY (`medDispID`),
 
   FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
@@ -468,11 +468,11 @@ CREATE TABLE `prescribedByDoc` (
   `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
 
   -- prescribedByDoc is a ternary relationship between patient, doctor, and medDisp
-  PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`, `dispByEmployeeID`),
+  PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`),
 
   FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
   FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
-  FOREIGN KEY (`medName`, `strength`, `dosageForm`, `dispByEmployeeID`) REFERENCES `medDisp` (`medName`, `strength`, `dosageForm`, `dispByEmployeeID`)
+  FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -496,14 +496,13 @@ DROP TABLE IF EXISTS `resultsIn`;
 CREATE TABLE `resultsIn` (
   `handOffID` int NOT NULL,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
   -- resultsIn is the relationship between ERHandoff and encounter
-  PRIMARY KEY (`handOffID`, `licenseNo`, `paramedicName`, `patientID`, `encounterID`),
+  PRIMARY KEY (`handOffID`, `licenseNo`, `patientID`, `encounterID`),
 
-  FOREIGN KEY (`handOffID`, `licenseNo`, `paramedicName`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`, `paramedicName`),
+  FOREIGN KEY (`handOffID`, `licenseNo`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`),
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
