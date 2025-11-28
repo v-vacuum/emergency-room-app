@@ -60,8 +60,8 @@ class EmergencyContact(db.Model):
 class Encounter(db.Model):
     __tablename__ = 'encounter'
 
-    encounterID = Column(String(10), primary_key=True, nullable=False)
-    patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
+    encounterID = Column(String(10), primary_key=True)
+    patientID = Column(String(11), db.ForeignKey('patient.patientID'), nullable=False)
     triageLevel = Column(Enum('1', '2', '3', '4', '5'), default='5')
     checkInTime = Column(DateTime)
     encounterStatus = Column(Enum('checked in', 'waiting', 'seen', 'discharge'), default='waiting')
