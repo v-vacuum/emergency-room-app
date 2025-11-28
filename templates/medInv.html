@@ -8,19 +8,19 @@
         </div>
     </div>
     <div class="window-content">
-        <!--search bar -->
+        <!--search bar for medicine -->
         <div class="filter-container">
             <input
                 type="text"
-                id="searchInput"
-                placeholder="Search..."
-                onkeyup="searchMedicine()"
+                id="searchInventory"
+                placeholder="Search Inventory..."
+                onkeyup="searchInventory()"
                 style="
                     padding: 8px;
                     border: 1px solid #bdc3c7;
                     border-radius: 3px;
                     margin-left: 10px;
-                    width: 200px;
+                    width: 220px;
                 "
             />
         </div>
@@ -65,24 +65,23 @@
         <h3>Dispense History</h3>
     </div>
     <div class="window-content" id="encounterInfo">
-        <!--search bar -->
+        <!--search bar for dispens history-->
         <div class="filter-container">
             <input
                 type="text"
-                id="searchInput"
-                placeholder="Search..."
-                onkeyup="searchMedicine()"
+                id="searchDispensed"
+                placeholder="Search Dispense History..."
+                onkeyup="searchDispensed()"
                 style="
                     padding: 8px;
                     border: 1px solid #bdc3c7;
                     border-radius: 3px;
                     margin-left: 10px;
-                    width: 200px;
+                    width: 220px;
                 "
             />
         </div>
-
-        <div id="medInventoryList">
+        <div id="medDispensedList">
             {% if medDisp %} {% for dispensed in medDisp %}
             <!--is a list item that uses it's id to select encounter -->
             <div
@@ -235,23 +234,27 @@
 </div>
 
 <script>
-    function searchMedicine() {
-        //search medicine
-        const searchValue = document
-            .getElementById("searchInput")
-            .value.toLowerCase();
-        const items = document.querySelectorAll(".list-item");
+    function searchInventory() {
+        const input = document.getElementById("searchInventory");
+        const filter = input.value.toLowerCase();
+        const items = document.querySelectorAll("#medInventoryList .list-item");
 
         items.forEach((item) => {
             const text = item.textContent.toLowerCase();
-            if (text.includes(searchValue)) {
-                item.style.display = "block";
-            } else {
-                item.style.display = "none";
-            }
+            item.style.display = text.includes(filter) ? "block" : "none";
         });
     }
 
+    function searchDispensed() {
+        const input = document.getElementById("searchDispensed");
+        const filter = input.value.toLowerCase();
+        const items = document.querySelectorAll("#medDispensedList .list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            item.style.display = text.includes(filter) ? "block" : "none";
+        });
+    }
     function openForm() {
         document.getElementById("medicineForm").style.display = "flex"; // Show the form
     }
