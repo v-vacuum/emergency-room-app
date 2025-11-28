@@ -1,101 +1,123 @@
-# er_autofill.py  (updated for final ER schema)
-import os
-import random
-import re
-import sys
-from datetime import datetime, timedelta, date
-from typing import Dict, List, Tuple, Optional
+# ============================
+# er_autofill.py (Updated for final schema)
+# Supports new ER schema in fixedDB.sql
+# Populates: patient, employee, encounter, ambulance, room, billingInvoice,
+# insurance, ERHandoff, delivers, invoiceAdjustment, medInv, medDisp,
+# prescribedByDoc, resultsIn, treatedByDoc, triagedByNurse
+# Includes: Alberta hospitals list, fixed FK handling, room generator
+# ============================
 
-from dotenv import load_dotenv
+print(">>> USING er_autofill.py — VERSION 2025-01-22 <<<")
+
+
+import os, random, re, sys
+from datetime import datetime, timedelta, date
+from collections import defaultdict
+from typing import Dict, List, Tuple, Optional
 import mysql.connector
 from faker import Faker
 import string
+from dotenv import load_dotenv
+load_dotenv()
+
 
 fake = Faker()
 random.seed(42)
 
-# -----------------------------
-# CONFIG: target rows per table
-# -----------------------------
+# Alberta hospital names (used in ERHandoff.hospitalName)
+ALBERTA_HOSPITALS = [
+    "Airdrie Community Health Centre",
+    "Alberta Children’s Hospital",
+    "Alberta Hospital Edmonton",
+    "Arthur J.E. Child Comprehensive Cancer Centre",
+    "Athabasca Healthcare Centre",
+    "Banff Mineral Springs Hospital",
+    "Barrhead Healthcare Centre",
+    "Bassano Health Centre",
+    "Big Country Health Centre (Oyen)",
+    "Bonnyville Health Centre",
+    "Bow Island Health Centre",
+    "Boyle Healthcare Centre",
+    "Brooks Health Centre",
+    "Canmore General Hospital",
+    "Cardston Health Centre",
+    "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
+    "Chinook Regional Hospital (Lethbridge)",
+    "Claresholm General Hospital",
+    "Cold Lake Healthcare Centre",
+    "Consort Health Centre",
+    "Devon General Hospital",
+    "East Edmonton Health Centre",
+    "Edmonton Community Health Hub North",
+    "Foothills Medical Centre",
+    "Fort Saskatchewan Community Hospital",
+    "Glenrose Rehabilitation Hospital",
+    "Grey Nuns Community Hospital & Health Centre",
+    "High River General Hospital",
+    "Kaye Edmonton Clinic",
+    "Leduc Community Hospital (Health Centre)",
+    "Lois Hole Hospital for Women (Edmonton)",
+    "Medicine Hat Regional Hospital",
+    "Misericordia Community Hospital (Edmonton)",
+    "Myron Thompson Health Centre (Sundre)",
+    "Northern Lights Regional Health Centre (Fort McMurray)",
+    "Olds Hospital and Care Centre",
+    "Peter Lougheed Centre (Calgary)",
+    "Red Deer Regional Hospital Centre",
+    "Rockyview General Hospital (Calgary)",
+    "Royal Alexandra Hospital (Edmonton)",
+    "South Health Campus (Calgary)",
+    "Strathcona Community Hospital (Sherwood Park)",
+    "Sturgeon Community Hospital (St. Albert)"
+]
+
+# ============================
+# Row targets per table
+# ============================
 ROW_TARGETS = {
     "patient": 60,
     "employee": 25,
     "encounter": 150,
-    "room": 80,
     "ambulance": 20,
+    "room": 60,
     "insurance": 60,
     "billinginvoice": 120,
+    "invoiceadjustment": 60,
     "emergencycontact": 80,
     "erhandoff": 80,
     "medinv": 60,
-    "meddisp": 60,
-    "invoiceadjustment": 60,
+    "meddisp": 120,
+    "prescribedbydoc": 120,
+    "resultsin": 120,
+    "treatedbydoc": 120,
+    "triagedbynurse": 120,
     "delivers": 60,
-    "resultsin": 60,
-    "prescribedbydoc": 60,
-    "treatedbydoc": 60,
-    "triagedbynurse": 60,
 }
 
-UPSERT_MODE = "update"   # "skip" | "update" | "error"
-NULL_RATE = 0.05         # chance to leave nullable column as NULL
+UPSERT_MODE = "update"
+NULL_RATE = 0.05
 
-INSURANCE_COMPANIES = [
-    "Manulife Financial Corporation",
-    "Great-West Lifeco",
-    "Desjardins Group",
-    "Sun Life Financial Inc.",
-    "Fairfax Financial Holdings Limited",
-    "iA Financial Group",
-    "Canada Life Assurance Company",
-    "Intact Financial Corporation",
-    "Aviva Canada Inc.",
-    "The Co-operators",
-]
-
-COMMON_MEDICATIONS = [
-    "Acetaminophen",
-    "Ibuprofen",
-    "Amoxicillin",
-    "Metformin",
-    "Amlodipine",
-    "Lisinopril",
-    "Atorvastatin",
-    "Omeprazole",
-    "Salbutamol",
-]
-
-STRENGTH_CHOICES = [50, 75, 100, 250, 500]
-DOSAGE_FORMS = ["Pill", "Liquid", "IV"]
-
-PLATE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+# ============================
+#  SCHEMA HELPERS
+# ============================
 
 
-# -----------------------------
-# DB connection
-# -----------------------------
 def connect():
-    load_dotenv()
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST", "127.0.0.1"),
-        port=int(os.getenv("MYSQL_PORT", "3306")),
-        database=os.getenv("MYSQL_DB", "er"),
         user=os.getenv("MYSQL_USER", "root"),
         password=os.getenv("MYSQL_PASSWORD", ""),
-        auth_plugin="mysql_native_password",
+        port=int(os.getenv("MYSQL_PORT", "3306")),
+        database=os.getenv("MYSQL_DB", "er"),
+        auth_plugin="mysql_native_password"
     )
 
-
-# -----------------------------
-# Schema helpers
-# -----------------------------
 def get_tables(conn) -> List[str]:
     with conn.cursor() as cur:
         cur.execute("SHOW TABLES;")
         return [r[0] for r in cur.fetchall()]
 
-
-def get_columns(conn, schema: str, table: str):
+def get_columns(conn, schema, table):
     sql = """
     SELECT COLUMN_NAME, COLUMN_TYPE, DATA_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA
     FROM INFORMATION_SCHEMA.COLUMNS
@@ -106,8 +128,7 @@ def get_columns(conn, schema: str, table: str):
         cur.execute(sql, (schema, table))
         return cur.fetchall()
 
-
-def get_pk(conn, schema: str, table: str) -> List[str]:
+def get_pk(conn, schema, table):
     sql = """
     SELECT COLUMN_NAME
     FROM INFORMATION_SCHEMA.COLUMNS
@@ -118,8 +139,7 @@ def get_pk(conn, schema: str, table: str) -> List[str]:
         cur.execute(sql, (schema, table))
         return [r[0] for r in cur.fetchall()]
 
-
-def get_unique_cols(conn, schema: str, table: str) -> List[str]:
+def get_unique_cols(conn, schema, table):
     sql = """
     SELECT COLUMN_NAME
     FROM INFORMATION_SCHEMA.COLUMNS
@@ -130,87 +150,42 @@ def get_unique_cols(conn, schema: str, table: str) -> List[str]:
         cur.execute(sql, (schema, table))
         return [r[0] for r in cur.fetchall()]
 
-
-def get_foreign_keys(conn, schema: str):
+def get_foreign_keys(conn, schema):
     """
-    Returns a dict:
-        {
-          child_table: [
-            {
-              "constraint": <name>,
-              "parent_table": <tbl>,
-              "child_cols": [c1, c2, ...],
-              "parent_cols": [p1, p2, ...],
-            },
-            ...
-          ]
-        }
-    Handles composite foreign keys correctly by grouping on CONSTRAINT_NAME.
+    Returns: { child_table : [(child_col, parent_table, parent_col), ...] }
     """
     sql = """
-    SELECT
-      TABLE_NAME,
-      CONSTRAINT_NAME,
-      COLUMN_NAME,
-      REFERENCED_TABLE_NAME,
-      REFERENCED_COLUMN_NAME,
-      ORDINAL_POSITION
+    SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
     FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
-    WHERE TABLE_SCHEMA=%s
-      AND REFERENCED_TABLE_NAME IS NOT NULL
-    ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION;
+    WHERE TABLE_SCHEMA=%s AND REFERENCED_TABLE_NAME IS NOT NULL
+    ORDER BY TABLE_NAME, ORDINAL_POSITION;
     """
-    groups_by_table: Dict[str, Dict[Tuple[str, str], Dict]] = {}
 
+    fks = defaultdict(list)
     with conn.cursor() as cur:
         cur.execute(sql, (schema,))
-        for (
-            table_name,
-            constraint_name,
-            column_name,
-            ref_table,
-            ref_column,
-            _ord,
-        ) in cur.fetchall():
-            key = (constraint_name, ref_table)
-            table_dict = groups_by_table.setdefault(table_name, {})
-            grp = table_dict.setdefault(
-                key,
-                {
-                    "constraint": constraint_name,
-                    "parent_table": ref_table,
-                    "child_cols": [],
-                    "parent_cols": [],
-                },
-            )
-            grp["child_cols"].append(column_name)
-            grp["parent_cols"].append(ref_column)
+        for table, col, parent_table, parent_col in cur.fetchall():
+            fks[table].append((col, parent_table, parent_col))
+    return dict(fks)
 
-    # convert inner dicts to lists
-    result: Dict[str, List[Dict]] = {}
-    for child_table, d in groups_by_table.items():
-        result[child_table] = list(d.values())
-    return result
-
-
-def topo_order(tables: List[str], fks_by_table: Dict[str, List[Dict]]) -> List[str]:
-    """Topologically order tables so parents come before children."""
-    deps: Dict[str, set] = {t: set() for t in tables}
-    for child, groups in fks_by_table.items():
-        for g in groups:
-            deps.setdefault(child, set()).add(g["parent_table"])
+# Topological ordering based on FK dependencies
+def topo_order(tables, fks):
+    deps = {t: set() for t in tables}
+    for child, edges in fks.items():
+        for _, parent_table, _ in edges:
+            if parent_table in deps:
+                deps[child].add(parent_table)
 
     visited, temp, order = set(), set(), []
 
-    def visit(t: str):
+    def visit(t):
         if t in visited:
             return
         if t in temp:
-            return  # guard against cycles
+            return  # cycle protection
         temp.add(t)
         for p in deps.get(t, []):
-            if p in deps:
-                visit(p)
+            visit(p)
         temp.remove(t)
         visited.add(t)
         order.append(t)
@@ -218,20 +193,21 @@ def topo_order(tables: List[str], fks_by_table: Dict[str, List[Dict]]) -> List[s
     for t in tables:
         visit(t)
 
-    # ensure all are present
+    # Ensure all tables included
     for t in tables:
         if t not in order:
             order.append(t)
+
     return order
 
 
-# -----------------------------
-# Data helpers
-# -----------------------------
-def random_date(start: date, end: date) -> date:
+# ============================
+#   DATA GENERATION HELPERS
+# ============================
+
+def random_date(start: date, end: date):
     delta = (end - start).days
     return start + timedelta(days=random.randint(0, max(delta, 0)))
-
 
 def random_datetime(days_back=365):
     d = datetime.now() - timedelta(days=random.randint(0, days_back))
@@ -239,317 +215,275 @@ def random_datetime(days_back=365):
         hour=random.randint(0, 23),
         minute=random.randint(0, 59),
         second=random.randint(0, 59),
-        microsecond=0,
+        microsecond=0
     )
 
-
-def parse_enum(column_type: str) -> Optional[List[str]]:
-    if column_type.startswith("enum("):
-        items = re.findall(r"'(.*?)'", column_type)
-        return items
+def parse_enum(col_type: str):
+    """ Extract enum('a','b','c') values """
+    if col_type.startswith("enum("):
+        return re.findall(r"'(.*?)'", col_type)
     return None
-
-
-def max_str_len(column_type: str):
-    m = re.match(r"^(?:var)?char\((\d+)\)", column_type.strip(), re.IGNORECASE)
-    return int(m.group(1)) if m else None
-
-
-def make_code(maxlen: int, minlen: int = 4) -> str:
-    L = max(minlen, min(maxlen, 24))
-    alphabet = string.ascii_uppercase + string.digits
-    return "".join(random.choices(alphabet, k=L))
-
 
 def pick_nullable(is_nullable: str) -> bool:
     return is_nullable.upper() == "YES" and random.random() < NULL_RATE
 
+def fetch_existing_keys(conn, table, col):
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT `{col}` FROM `{table}`")
+        return [r[0] for r in cur.fetchall()]
 
-def int_bounds_positive(column_type: str) -> Tuple[int, int]:
-    """
-    Return a positive range for MySQL integer types.
-    We deliberately avoid negatives because our schema has only natural keys/counts.
-    """
-    t = column_type.lower()
+def get_row_count(conn, table):
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT COUNT(*) FROM `{table}`")
+        return cur.fetchone()[0]
+
+def max_str_len(col_type: str):
+    """Return max length of VARCHAR/CHAR or None."""
+    m = re.match(r"^(?:var)?char\((\d+)\)", col_type, re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+# Integer bounds based on MySQL type
+def int_bounds(col_type):
+    t = col_type.lower()
+    unsigned = "unsigned" in t
+
     if t.startswith("tinyint"):
-        return (0, 127)
+        return ((0, 255) if unsigned else (-128, 127))
     if t.startswith("smallint"):
-        return (0, 32767)
+        return ((0, 65535) if unsigned else (-32768, 32767))
     if t.startswith("mediumint"):
-        return (0, 8388607)
+        return ((0, 16777215) if unsigned else (-8388608, 8388607))
     if t.startswith("int"):
-        return (0, 2147483647)
+        return ((0, 4294967295) if unsigned else (-2147483648, 2147483647))
     if t.startswith("bigint"):
-        return (0, 9223372036854775807)
-    return (0, 2147483647)
+        return ((0, 18446744073709551615) if unsigned else (-9223372036854775808, 9223372036854775807))
+
+    return (-2147483648, 2147483647)
+
+# Safe random int within type bounds
+def bounded_int_for(col_type):
+    lo, hi = int_bounds(col_type)
+    width = max(1, (hi - lo) // 1000)
+    lo2 = lo + width
+    hi2 = hi - width
+    if lo2 >= hi2:
+        lo2, hi2 = lo, hi
+    return random.randint(lo2, hi2)
+
+# Alberta-style room number generator (1–999)
+def generate_room_number():
+    return random.randint(1, 999)
+
+# Alberta floor enum ('1','2','3')
+def generate_floor():
+    return random.choice(['1', '2', '3'])
+
+# ============================
+#   FIXED LIST OF ALBERTA HOSPITALS
+# ============================
+
+ALBERTA_HOSPITALS = [
+    "Airdrie Community Health Centre",
+    "Alberta Children’s Hospital",
+    "Alberta Hospital Edmonton",
+    "Arthur J.E. Child Comprehensive Cancer Centre",
+    "Athabasca Healthcare Centre",
+    "Banff Mineral Springs Hospital",
+    "Barrhead Healthcare Centre",
+    "Bassano Health Centre",
+    "Big Country Health Centre (Oyen)",
+    "Bonnyville Health Centre",
+    "Bow Island Health Centre",
+    "Boyle Healthcare Centre",
+    "Brooks Health Centre",
+    "Canmore General Hospital",
+    "Cardston Health Centre",
+    "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
+    "Chinook Regional Hospital (Lethbridge)",
+    "Claresholm General Hospital",
+    "Cold Lake Healthcare Centre",
+    "Consort Health Centre",
+    "Devon General Hospital",
+    "East Edmonton Health Centre",
+    "Edmonton Community Health Hub North",
+    "Foothills Medical Centre",
+    "Fort Saskatchewan Community Hospital",
+    "Glenrose Rehabilitation Hospital",
+    "Grey Nuns Community Hospital & Health Centre",
+    "High River General Hospital",
+    "Kaye Edmonton Clinic",
+    "Leduc Community Hospital (Health Centre)",
+    "Lois Hole Hospital for Women (Edmonton)",
+    "Medicine Hat Regional Hospital",
+    "Misericordia Community Hospital (Edmonton)",
+    "Myron Thompson Health Centre (Sundre)",
+    "Northeast Community Health Centre (Edmonton)",
+    "Northern Lights Regional Health Centre (Fort McMurray)",
+    "Olds Hospital and Care Centre",
+    "Peter Lougheed Centre (Calgary)",
+    "Red Deer Regional Hospital Centre",
+    "Rockyview General Hospital (Calgary)",
+    "Royal Alexandra Hospital (Edmonton)",
+    "South Health Campus (Calgary)",
+    "Strathcona Community Hospital (Sherwood Park)",
+    "Sturgeon Community Hospital (St. Albert / area)"
+]
 
 
-def positive_int_for(col_type: str, min_allowed: int = 0, max_cap: int = 9_999_999) -> int:
-    lo, hi = int_bounds_positive(col_type)
-    lo = max(lo, min_allowed)
-    hi = min(hi, max_cap)
-    if lo > hi:
-        lo, hi = min_allowed, max_cap
-    return random.randint(lo, hi)
+# ==========================================
+#   gen_value() — MAIN COLUMN VALUE LOGIC
+# ==========================================
 
+def gen_value(col_name: str, col_type: str, data_type: str, is_nullable: str):
 
-def plate_exact_len(maxlen: Optional[int]) -> str:
-    if not maxlen or maxlen < 1:
-        maxlen = 6
-    return "".join(random.choices(PLATE_CHARS, k=maxlen))
-
-
-# -----------------------------
-# Value generator (per column)
-# -----------------------------
-def gen_value(
-    table: str,
-    col_name: str,
-    col_type: str,
-    data_type: str,
-    is_nullable: str,
-):
-    """Heuristic generator that knows about our ER schema."""
-    table_l = table.lower()
     name = col_name.lower()
-    maxlen = max_str_len(col_type)
+    ml = max_str_len(col_type)
 
-    # NULL handling
+    # Nullable?
     if pick_nullable(is_nullable):
         return None
 
-    # ENUMs (safe to let MySQL enforce allowed values)
+    # ENUM columns — highest priority
     enum_vals = parse_enum(col_type)
     if enum_vals:
         return random.choice(enum_vals)
 
-    # ---- Specific columns tied to constraints ----
-    # patient
-    if table_l == "patient":
-        if name == "phonenumber":
-            # int(10) + CHECK(length=10, >0)
-            return random.randint(1_000_000_000, 9_999_999_999)
-        if name == "healthcareno":
-            # 9-digit positive, but nullable
-            return random.randint(100_000_000, 999_999_999)
+    # ----------------------------
+    # DATES & TIMES
+    # ----------------------------
+    if data_type == "date" or name.endswith("date") or name == "dob":
+        return random_date(date(1960,1,1), date(2025,11,1))
 
-    # emergencyContact
-    if table_l == "emergencycontact" and name == "contactphoneno":
-        # int(10) >=0, treat as 10-digit phone
-        return random.randint(1_000_000_000, 9_999_999_999)
-
-    # employee
-    if table_l == "employee":
-        if name == "pagernumber":
-            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
-        if name == "licensenumber":
-            # 6-char code letters+digits
-            L = 6 if maxlen is None else min(6, maxlen)
-            return make_code(L, minlen=L)
-
-    # room
-    if table_l == "room":
-        if name == "roomnumber":
-            # int(3) >0
-            return random.randint(1, 999)
-
-    # insurance
-    if table_l == "insurance":
-        if name == "policynumber":
-            return positive_int_for(col_type, min_allowed=1, max_cap=999_999_999)
-        if name == "memberid":
-            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
-        if name == "coverageavailable":
-            return round(random.uniform(0, 20_000), 2)
-
-    # billingInvoice
-    if table_l == "billinginvoice":
-        if name == "invoiceid":
-            # 7-digit-ish, >0
-            return positive_int_for(col_type, min_allowed=1, max_cap=9_999_999)
-        if name == "invoicedate":
-            return random_date(date(2019, 1, 1), date(2025, 11, 1))
-        if name == "subtotal":
-            return round(random.uniform(0, 5000), 2)
-
-    # medInv / medDisp
-    if table_l == "medinv":
-        if name == "medname":
-            med = random.choice(COMMON_MEDICATIONS)
-            if maxlen:
-                med = med[:maxlen]
-            return med
-        if name == "strength":
-            return random.choice(STRENGTH_CHOICES)
-        if name == "cost":
-            return round(random.uniform(1, 200), 2)
-        if name == "amount":
-            return random.randint(0, 500)
-    if table_l == "meddisp":
-        if name == "adminmethod":
-            return random.choice(
-                ["Not specified", "Oral", "IV push", "IM injection", "Topical"]
-            )
-        if name == "strength":
-            return random.choice(STRENGTH_CHOICES)
-        if name == "medname":
-            med = random.choice(COMMON_MEDICATIONS)
-            if maxlen:
-                med = med[:maxlen]
-            return med
-
-    # invoiceAdjustment
-    if table_l == "invoiceadjustment" and name == "coverageprovided":
-        return round(random.uniform(0, 5000), 2)
-
-    # ERHandoff
-    if table_l == "erhandoff" and name == "hospitalname":
-        val = random.choice(
-                    [
-            "Airdrie Community Health Centre",
-            "Alberta Children’s Hospital",
-            "Alberta Hospital Edmonton",
-            "Arthur J.E. Child Comprehensive Cancer Centre",
-            "Athabasca Healthcare Centre",
-            "Banff Mineral Springs Hospital",
-            "Barrhead Healthcare Centre",
-            "Bassano Health Centre",
-            "Big Country Health Centre (Oyen)",
-            "Bonnyville Health Centre",
-            "Bow Island Health Centre",
-            "Boyle Healthcare Centre",
-            "Brooks Health Centre",
-            "Canmore General Hospital",
-            "Cardston Health Centre",
-            "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
-            "Chinook Regional Hospital (Lethbridge)",
-            "Claresholm General Hospital",
-            "Cold Lake Healthcare Centre",
-            "Consort Health Centre",
-            "Devon General Hospital",
-            "East Edmonton Health Centre",
-            "Edmonton Community Health Hub North",
-            "Foothills Medical Centre",
-            "Fort Saskatchewan Community Hospital",
-            "Glenrose Rehabilitation Hospital",
-            "Grey Nuns Community Hospital & Health Centre",
-            "High River General Hospital",
-            "Kaye Edmonton Clinic",
-            "Leduc Community Hospital (Health Centre)",
-            "Lois Hole Hospital for Women (Edmonton)",
-            "Medicine Hat Regional Hospital",
-            "Misericordia Community Hospital (Edmonton)",
-            "Myron Thompson Health Centre (Sundre)",
-            "Northeast Community Health Centre (Edmonton)",
-            "Northern Lights Regional Health Centre (Fort McMurray)",
-            "Olds Hospital and Care Centre",
-            "Peter Lougheed Centre (Calgary)",
-            "Red Deer Regional Hospital Centre",
-            "Rockyview General Hospital (Calgary)",
-            "Royal Alexandra Hospital (Edmonton)",
-            "South Health Campus (Calgary)",
-            "Strathcona Community Hospital (Sherwood Park)",
-            "Sturgeon Community Hospital (St. Albert / area)"
-        ]
-        )
-        if maxlen:
-            val = val[:maxlen]
-        return val
-
-    # Generic date/time handling (if not already caught)
-    if data_type == "date":
-        return random_date(date(1950, 1, 1), date(2025, 11, 1))
     if data_type in ("datetime", "timestamp"):
-        return random_datetime(days_back=900)
+        return random_datetime(days_back=1200)
+
     if data_type == "time":
         return f"{random.randint(0,23):02d}:{random.randint(0,59):02d}:{random.randint(0,59):02d}"
 
-    # ---- Name / address style fields ----
-    if "email" in name:
-        val = fake.unique.email()
-        return val[:maxlen] if maxlen else val
+    # ----------------------------
+    # HEALTHCARE NO (9 digits)
+    # ----------------------------
+    if "healthcar" in name or name == "healthcareno":
+        return random.randint(100000000, 999999999)
 
+    # ----------------------------
+    # Alberta hospital names
+    # ----------------------------
+    if "hospitalname" in name:
+        return random.choice(ALBERTA_HOSPITALS)
+
+    # ----------------------------
+    # NAME FIELDS
+    # ----------------------------
     if "firstname" in name:
-        val = fake.first_name()
-        return val[:maxlen] if maxlen else val
-
+        return fake.first_name()
+    if "middlename" in name:
+        return fake.first_name() if random.random() < 0.6 else None
     if "lastname" in name:
-        val = fake.last_name()
-        return val[:maxlen] if maxlen else val
-
-    if name == "middlename":
-        val = fake.first_name()
-        return val[:maxlen] if maxlen else val
-
+        return fake.last_name()
     if name == "membername":
-        val = fake.name()
-        return val[:maxlen] if maxlen else val
+        return fake.name()
+    if name == "paramedicname":
+        return fake.name()
 
-    if name == "companyname":
-        val = random.choice(INSURANCE_COMPANIES)
-        return val[:maxlen] if maxlen else val
-
-    if "name" in name:
-        val = fake.word().capitalize()
-        return val[:maxlen] if maxlen else val
-
+    # ----------------------------
+    # ADDRESSES
+    # ----------------------------
     if "address" in name:
-        val = fake.address().replace("\n", ", ")
-        return val[:maxlen] if maxlen else val
-
+        return fake.street_address()
     if "city" in name:
-        val = fake.city()
-        return val[:maxlen] if maxlen else val
+        return fake.city()
+    if "province" in name or "state" in name:
+        return "Alberta"
+    if "postal" in name or "zip" in name:
+        return fake.postcode()
 
-    # License / plate-like things
-    if "license" in name or name.endswith("licenceno") or name.endswith("licenseno"):
-        ml = maxlen
-        return plate_exact_len(ml)
+    # ----------------------------
+    # LICENSE NUMBERS / IDS
+    # ----------------------------
+    if "licenseno" in name or "license" in name:
+        if ml and ml > 0:
+            return "".join(random.choices(string.ascii_uppercase + string.digits, k=ml))
+        return "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
-    # Money-ish fields
-    if "amount" in name or "total" in name or "cost" in name or "price" in name:
-        return round(random.uniform(0, 2000), 2)
+    if name == "unitcode":
+        return random.randint(1, 9999)
 
-    # Status-ish fields (if not enum)
-    if "status" in name and not enum_vals:
-        candidates = ["NEW", "OPEN", "PENDING", "CLOSED"]
-        val = random.choice(candidates)
-        return val[:maxlen] if maxlen else val
+    # ----------------------------
+    # ROOM / FLOOR
+    # ----------------------------
+    if name == "roomnumber":
+        return generate_room_number()
+    if name == "floor":
+        return generate_floor()
+    if name == "triagezone":
+        return random.choice(['1','2','3','4','5'])
+    if name == "roomstatus":
+        return random.choice(["occupied", "available"])
 
-    # Generic numeric
-    if data_type in ("int", "bigint", "mediumint", "smallint", "tinyint"):
-        return positive_int_for(col_type)
+    # ----------------------------
+    # INVOICE FIELDS
+    # ----------------------------
+    if name == "invoicedate":
+        return random_date(date(2020,1,1), date(2025,11,1))
+    if name == "invoicestatus" or name == "billingstatus":
+        return random.choice(["draft", "final", "paid"])
+    if name == "subtotal" or "amount" in name or "total" in name:
+        return round(random.uniform(10, 2000), 2)
+    if name == "policynumber":
+        return random.randint(1000000, 9999999)
+    if name == "invoiceid":
+        return random.randint(1000000, 9999999)
+    if name == "coverageprovided" or name == "coverageavailable":
+        return round(random.uniform(0, 5000), 2)
 
-    if data_type in ("decimal", "numeric", "float", "double"):
+    # ----------------------------
+    # MEDICATION
+    # ----------------------------
+    if name == "medname":
+        return fake.word().capitalize()
+    if name == "strength":
+        return random.choice([50, 100, 200, 400])
+    if name == "dosageform":
+        return random.choice(["Pill","Liquid","IV"])
+    if name == "pagernumber":
+        return random.randint(1, 99999)
+
+    # ----------------------------
+    # GENERIC NUMERIC
+    # ----------------------------
+    if data_type in ("int", "bigint", "smallint", "mediumint"):
+        return bounded_int_for(col_type)
+
+    if data_type in ("decimal", "float", "double"):
         return round(random.uniform(0, 9999), 2)
 
-    # Fallback text
-    if data_type in ("char", "varchar", "text", "mediumtext", "longtext"):
-        val = fake.word()
-        return val[:maxlen] if maxlen else val
+    # ----------------------------
+    # GENERIC TEXT
+    # ----------------------------
+    if data_type in ("varchar", "char", "text"):
+        txt = fake.word()
+        return txt if not ml else txt[:ml]
 
     return None
 
 
-# -----------------------------
-# Insert helper
-# -----------------------------
+# ======================================================
+#  INSERT ROWS  (FK + parent-key aware)
+# ======================================================
+
 def insert_rows(conn, table: str, columns: List[str], rows: List[List]):
     if not rows:
         return 0
+
     placeholders = ", ".join(["%s"] * len(columns))
     cols_sql = ", ".join(f"`{c}`" for c in columns)
     base = f"INSERT INTO `{table}` ({cols_sql}) VALUES ({placeholders})"
 
-    if UPSERT_MODE == "skip":
-        sql = base + f" ON DUPLICATE KEY UPDATE `{columns[0]}`=`{columns[0]}`"
-    elif UPSERT_MODE == "update":
-        sets = ", ".join(f"`{c}`=VALUES(`{c}`)" for c in columns)
-        sql = base + " ON DUPLICATE KEY UPDATE " + sets
-    elif UPSERT_MODE == "error":
-        sql = base
-    else:
-        raise ValueError("UPSERT_MODE must be skip|update|error")
+    # Safest mode for debugging + rerunning filler
+    sql = base + " ON DUPLICATE KEY UPDATE " + ", ".join(
+        f"`{c}`=VALUES(`{c}`)" for c in columns
+    )
 
     with conn.cursor() as cur:
         cur.executemany(sql, rows)
@@ -557,22 +491,12 @@ def insert_rows(conn, table: str, columns: List[str], rows: List[List]):
     return len(rows)
 
 
-def get_row_count(conn, table: str) -> int:
-    with conn.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*) FROM `{table}`")
-        return cur.fetchone()[0]
+# ======================================================
+#   MAIN DATA GENERATION (FOREIGN KEYS FIRST)
+# ======================================================
+print("LOADED:", os.getenv("MYSQL_USER"), os.getenv("MYSQL_PASSWORD"), os.getenv("MYSQL_DB"))
 
 
-def fetch_parent_tuples(conn, table: str, parent_cols: List[str]) -> List[Tuple]:
-    cols_sql = ", ".join(f"`{c}`" for c in parent_cols)
-    with conn.cursor() as cur:
-        cur.execute(f"SELECT {cols_sql} FROM `{table}`")
-        return cur.fetchall()
-
-
-# -----------------------------
-# Main fill logic
-# -----------------------------
 def main():
     print("Connecting & inspecting schema...")
     conn = connect()
@@ -580,122 +504,192 @@ def main():
 
     try:
         tables = get_tables(conn)
-        fks_by_table = get_foreign_keys(conn, schema)
-        order = topo_order(tables, fks_by_table)
+        fks = get_foreign_keys(conn, schema)
+        order = topo_order(tables, fks)
+        print("ORDER (parents → children):")
+        print("  " + " → ".join(order))
 
-        print("Order (parents → children):", " -> ".join(order))
-
-        # cache metadata
-        col_meta: Dict[str, List[Tuple]] = {}
-        pk_map: Dict[str, set] = {}
-        uniq_map: Dict[str, set] = {}
-        autoinc_cols: Dict[str, set] = {}
+        # Cache meta
+        col_meta = {}
+        pk_map = {}
+        uniq_map = {}
+        autoinc_cols = {}
 
         for t in tables:
             cols = get_columns(conn, schema, t)
             col_meta[t] = cols
             pk_map[t] = set(get_pk(conn, schema, t))
             uniq_map[t] = set(get_unique_cols(conn, schema, t))
-            autoinc_cols[t] = {c[0] for c in cols if "auto_increment" in (c[5] or "").lower()}
+            autoinc_cols[t] = {
+                c[0] for c in cols
+                if "auto_increment" in (c[5] or "").lower()
+            }
 
-        # Turn off FK checks during bulk insert (we still respect FK values)
+        # Parent key pools to satisfy FKs
+        parent_keys = {}
+
+        # Disable FK checks while inserting (we still follow correct order)
         with conn.cursor() as cur:
             cur.execute("SET FOREIGN_KEY_CHECKS=0;")
 
-        total_new = 0
+        total_inserted = 0
 
+        # ============================
+        # PROCESS TABLES IN ORDER
+        # ============================
         for t in order:
             target = ROW_TARGETS.get(t.lower(), 80)
             existing = get_row_count(conn, t)
             to_make = max(0, target - existing)
 
+            print(f"\nTABLE {t}:")
+            print(f"  existing={existing}   target={target}   generating={to_make}")
+
+            # Always refresh PKs for parent->child use
+            for pkcol in pk_map[t]:
+                parent_keys[(t, pkcol)] = fetch_existing_keys(conn, t, pkcol)
+
             if to_make == 0:
-                print(f"- {t}: already has {existing} rows (target {target})")
                 continue
 
-            print(f"• {t}: generating {to_make} new rows (had {existing}, target {target})")
-
             cols = col_meta[t]
-            insert_cols: List[str] = []
+            fk_info = {col: (pt, pc) for (col, pt, pc) in fks.get(t, [])}
 
-            for cname, ctype, dtype, isnull, ckey, extra in cols:
-                if cname in autoinc_cols[t]:
-                    continue
-                insert_cols.append(cname)
+            insert_cols = [c for c,_,_,_,_,extra in cols if c not in autoinc_cols[t]]
 
-            # Pre-fetch parent tuples for FK groups (including composite FKs)
-            fk_groups = fks_by_table.get(t, [])
-            group_parent_rows: List[List[Tuple]] = []
-            for g in fk_groups:
-                parent_rows = fetch_parent_tuples(conn, g["parent_table"], g["parent_cols"])
-                group_parent_rows.append(parent_rows)
+            # Preload FK parent pools
+            fk_parents = {}
+            for child_col, (pt, pc) in fk_info.items():
+                key = (pt, pc)
+                if key not in parent_keys or not parent_keys[key]:
+                    parent_keys[key] = fetch_existing_keys(conn, pt, pc)
+                fk_parents[child_col] = parent_keys[key]
 
-            rows: List[List] = []
+            rows = []
 
+              # ====================================================
+            #  GENERATE ROWS FOR THIS TABLE  — FIXED VERSION
+            # ====================================================
             for _ in range(to_make):
-                # First, decide FK values for this row
-                child_fk_values: Dict[str, object] = {}
-                for g, parent_rows in zip(fk_groups, group_parent_rows):
-                    if not parent_rows:
-                        continue  # no parents yet; will likely break FK but nothing else we can do
-                    tup = random.choice(parent_rows)
-                    for child_col, val in zip(g["child_cols"], tup):
-                        child_fk_values[child_col] = val
+                record = []
 
-                # Now fill each non-autoinc column
-                record: List[object] = []
                 for cname, ctype, dtype, isnull, ckey, extra in cols:
+                    nm = cname.lower()
+
+                    # ------------------------------------------------------------
+                    # HARD OVERRIDE: PHONE/TEL COLUMNS
+                    # Guarantees:
+                    #   • exactly 10 digits
+                    #   • never starts with 0
+                    #   • always fits signed INT (<= 2147483647)
+                    #   • always passes CHECK(CHAR_LENGTH(column)=10)
+                    # ------------------------------------------------------------
+                    if "phone" in nm or "tel" in nm:
+                        num = random.randint(1000000000, 2147483647)
+                        record.append(num)
+                        continue
+
+                    # -------------------------
+                    # Skip autoincrement columns
+                    # -------------------------
                     if cname in autoinc_cols[t]:
                         continue
 
-                    # 1) Foreign key value chosen above
-                    if cname in child_fk_values:
-                        val = child_fk_values[cname]
-                        # Trim if string too long
-                        if isinstance(val, str):
-                            ml = max_str_len(ctype)
-                            if ml is not None and len(val) > ml:
-                                val = val[:ml]
+                    # -------------------------
+                    # FOREIGN KEY columns
+                    # -------------------------
+                    if cname in fk_parents:
+                        pool = fk_parents[cname]
+                        if not pool:
+                            raise RuntimeError(f"FK error: no parent keys for {t}.{cname}")
+                        val = random.choice(pool)
                         record.append(val)
                         continue
 
-                    # 2) PK non-autoinc (when not a FK)
-                    if cname in pk_map.get(t, set()):
+                    # -------------------------
+                    # PRIMARY KEY (non-autoinc)
+                    # -------------------------
+                    if cname in pk_map[t]:
+
+                        # Special positive-INT constraint for employeeID
+                        if t == "employee" and nm == "employeeid":
+                            record.append(random.randint(1, 999999))
+                            continue
+
+                        # Special rule: insurance.policyNumber must be >= 0 (CHECK constraint)
+                        if t == "insurance" and nm == "policynumber":
+                            record.append(random.randint(1, 99999999))
+                            continue
+
+                        # Special ENUM PK logic for medinv.dosageForm
+                        if t == "medinv" and nm == "dosageform":
+                            record.append(random.choice(["Pill", "Liquid", "IV"]))
+                            continue
+
+                        # Special rule: room.roomNumber must be > 0 
+                        if t == "room" and nm == "roomnumber":
+                            record.append(random.randint(1, 999))
+                            continue
+
+
+
                         if dtype in ("int", "bigint", "mediumint", "smallint", "tinyint"):
-                            val = positive_int_for(ctype, min_allowed=1)
+                            val = bounded_int_for(ctype)
                         else:
                             ml = max_str_len(ctype) or 12
-                            val = make_code(ml)
+                            alphabet = string.ascii_uppercase + string.digits
+                            val = "".join(random.choices(alphabet, k=ml))
                         record.append(val)
                         continue
 
-                    # 3) UNIQUE columns fall back to generator; if we collide PK/UNIQUE,
-                    #    ON DUP KEY UPDATE will silently merge, which is fine for test data.
-                    val = gen_value(t, cname, ctype, dtype, isnull)
+                    # -------------------------
+                    # UNIQUE columns
+                    # -------------------------
+                    if cname in uniq_map[t]:
+                        base = gen_value(cname, ctype, dtype, isnull)
+                        if isinstance(base, str):
+                            ml = max_str_len(ctype)
+                            if ml is not None:
+                                base = base[:ml]
+                        record.append(base)
+                        continue
+
+                    # -------------------------
+                    # NORMAL column
+                    # -------------------------
+                    val = gen_value(cname, ctype, dtype, isnull)
+
+                    # trim overgrown strings
                     if isinstance(val, str):
                         ml = max_str_len(ctype)
-                        if ml is not None and len(val) > ml:
+                        if ml is not None:
                             val = val[:ml]
+
                     record.append(val)
 
                 rows.append(record)
 
-            try:
-                n = insert_rows(conn, t, insert_cols, rows)
-                total_new += n
-                print(f"  ✓ {t}: inserted {n} rows")
-            except Exception as e:
-                print(f"  ❌ FAILED at table {t}: {e}")
-                raise
+            # Insert batch
+            added = insert_rows(conn, t, insert_cols, rows)
+            total_inserted += added
+            print(f"  → inserted {added} rows")
 
+            # Refresh parent keys
+            for pkcol in pk_map[t]:
+                parent_keys[(t, pkcol)] = fetch_existing_keys(conn, t, pkcol)
+
+        # Re-enable FK checks
         with conn.cursor() as cur:
             cur.execute("SET FOREIGN_KEY_CHECKS=1;")
 
-        print(f"\nDone. Inserted ~{total_new} new rows across tables.")
+        print("\n====================================")
+        print(f" DONE — Inserted {total_inserted} new rows")
+        print("====================================")
 
     except Exception as e:
-        print("ERROR during autofill:", e)
+        print("\nERROR:", e)
         sys.exit(1)
+
     finally:
         conn.close()
 
