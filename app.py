@@ -99,6 +99,39 @@ class MedDisp(db.Model):
         ),
     )
 
+class PrescribedByDoc(db.Model):
+    __tablename__ = 'prescribedByDoc'
+
+    patientID = Column(String(11), primary_key=True, nullable=False)
+    employeeID = Column(Integer, primary_key=True, nullable=False)
+    dispByEmployeeID = Column(Integer, nullable=False)
+    medName = Column(String(100), primary_key=True, nullable=False)
+    strength = Column(Integer, primary_key=True, nullable=False)
+    dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
+
+    __table_args__ = (
+            # FK to patient
+            ForeignKeyConstraint(
+                ['patientID'],
+                ['patient.patientID']
+            ),
+            # FK to employee (the prescribing doctor)
+            ForeignKeyConstraint(
+                ['employeeID'],
+                ['employee.employeeID']
+            ),
+            # FK to medInv (the medicine being prescribed)
+            ForeignKeyConstraint(
+                ['medName', 'strength', 'dosageForm'],
+                ['medInv.medName', 'medInv.strength', 'medInv.dosageForm']
+            ),
+        )
+    #relationships?
+    patient = db.relationship("Patient", backref="prescriptions")
+    doctor = db.relationship("Employee", foreign_keys=[employeeID], backref="prescriptions_given")
+    medicine = db.relationship("MedInv", backref="prescriptions")
+
+
 class Employee(db.Model):
     __tablename__ = 'employee'
 
@@ -342,16 +375,24 @@ def generate_medDisp():
         medName = request.args.get('medName')
         strength = request.args.get('strength')
         dosageForm = request.args.get('dosageForm')
+        stock_amount = request.args.get('amount')
 
         # fetch employees to show in dropdown
         employees = Employee.query.order_by(Employee.employeeID).all()
+        doctors = Employee.query.filter_by(isDoctor=1).order_by(Employee.firstName).all()
+
+        #fetch all patients for prescribed by dov
+        patients = Patient.query.order_by(Patient.firstName).all()
 
         return render_template(
             'generate_medDisp.html',
             medName=medName,
             strength=strength,
             dosageForm=dosageForm,
-            employees=employees
+            stock_amount=stock_amount,
+            employees=employees,
+            doctors=doctors,
+            patients=patients
         )
     #POST
     try:
@@ -361,11 +402,19 @@ def generate_medDisp():
         dosageForm = request.form.get('dosageForm')
         adminMethod = request.form.get('adminMethod')
         amount = int(request.form.get('amount'))
+        patientID = int(request.form.get('patientID'))
+        doctorID = int(request.form.get('prescribingDoctor'))
 
         # verify employee exists
         employee = Employee.query.get(emp_id)
-        if not employee:
+        prescribingDoctor = Employee.query.get(doctorID)
+        if not employee or not prescribingDoctor:
             flash("Employee ID does not exist", "danger")
+            return redirect(url_for('medinv'))
+
+        patient = Patient.query.get(patientID)
+        if not patient:
+            flash("Patient ID does not exist", "danger")
             return redirect(url_for('medinv'))
 
         # verify inventory exists
@@ -393,13 +442,24 @@ def generate_medDisp():
             dispTime=datetime.now().date(),
             medName=medName,
             strength=strength,
-            dosageForm=dosageForm
+            dosageForm=dosageForm,
+            amount=amount
+        )
+
+        new_prescription = PrescribedByDoc(
+            patientID=patientID,
+            employeeID=doctorID,
+            medName=medName,
+            strength=strength,
+            dosageForm=dosageForm,
+            dispByEmployeeID=emp_id
         )
 
         db.session.add(new_disp)
+        db.session.add(new_prescription)
         db.session.commit()
 
-        flash("Medicine dispensed successfully!", "success")
+        flash("Medicine dispensed and prescription recorded!", "success")
         return redirect(url_for('medinv'))
 
     except Exception as e:

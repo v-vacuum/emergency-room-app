@@ -3,45 +3,226 @@
 <div class="window">
     <div class="window-header">
         <h3>Dispense Medicine</h3>
+        <div class="window-controls">
+            <button
+                type="button"
+                onclick="history.back()"
+                style="background: #7f8c8d"
+            >
+                ← Back
+            </button>
+        </div>
     </div>
 
     <div class="window-content">
-        <form method="POST" action="/generate-medDisp">
-            <!-- Hidden values passed from medInv list -->
+        <form
+            method="POST"
+            action="/generate-medDisp"
+            style="max-width: 500px; margin: 0 auto"
+        >
+            <!-- midden fields to pass medicine info -->
             <input type="hidden" name="medName" value="{{ medName }}" />
             <input type="hidden" name="strength" value="{{ strength }}" />
             <input type="hidden" name="dosageForm" value="{{ dosageForm }}" />
 
-            <p>
-                <strong>Medicine:</strong> {{ medName }} ({{ strength }} {{
-                dosageForm }})
-            </p>
-
-            <!-- Employee selection -->
-            <label>Dispensed By (Employee)</label>
-            <select name="employeeID" required>
-                <option value="">-- Select Employee --</option>
-                {% for emp in employees %}
-                <option value="{{ emp.employeeID }}">
-                    {{ emp.employeeID }} - {{ emp.firstName }} {{ emp.lastName
+            <!-- medicine summary -->
+            <div
+                style="
+                    background: #f8f9fa;
+                    padding: 15px;
+                    border-radius: 6px;
+                    border-left: 4px solid #e67e22;
+                    margin-bottom: 25px;
+                "
+            >
+                <p style="margin: 0; font-size: 16px">
+                    <strong>Dispensing:</strong><br />
+                    {{ medName }} — Strength: {{ strength }} Form: {{ dosageForm
                     }}
-                </option>
-                {% endfor %}
-            </select>
+                </p>
+                <small style="color: #555">
+                    Available in inventory: {{ stock_amount }}
+                </small>
+            </div>
 
-            <!-- Admin method -->
-            <label>Administration Method</label>
-            <input
-                type="text"
-                name="adminMethod"
-                placeholder="e.g., orally, IV drip"
-                required
-            />
+            <!-- paitnet disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Patient <span style="color: red">*</span>
+                </label>
+                <select
+                    name="patientID"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Patient --</option>
+                    {% for patient in patients %}
+                    <option value="{{ patient.patientID }}">
+                        {{ patient.firstName }} {{ patient.lastName }} - {{
+                        patient.patientID }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
 
-            <label>Amount to Dispense</label>
-            <input type="number" name="amount" min="1" required />
+            <!-- employee disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Prescribed by (Doctor) <span style="color: red">*</span>
+                </label>
+                <select
+                    name="prescribingDoctor"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Employee --</option>
+                    {% for doctor in doctors %}
+                    <option value="{{ doctor.employeeID }}">
+                        {{ doctor.firstName }} {{ doctor.lastName }} — {{
+                        doctor.employeeID }} (Doctor)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
 
-            <button type="submit">Dispense</button>
+            <!-- employee disp select -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Dispensed By (Employee) <span style="color: red">*</span>
+                </label>
+                <select
+                    name="employeeID"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                >
+                    <option value="">-- Select Employee --</option>
+                    {% for emp in employees %}
+                    <option value="{{ emp.employeeID }}">
+                        {{ emp.firstName }} {{ emp.lastName }} — {{
+                        emp.employeeID }} {% if emp.isDoctor %} (Doctor){% elif
+                        emp.isNurse %} (Nurse){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- admin method -->
+            <div style="margin-bottom: 18px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Administration Method <span style="color: red">*</span>
+                </label>
+                <input
+                    type="text"
+                    name="adminMethod"
+                    placeholder="e.g., orally, IV, etc."
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                />
+            </div>
+
+            <!-- amount dispensed -->
+            <div style="margin-bottom: 25px">
+                <label
+                    style="
+                        display: block;
+                        margin-bottom: 8px;
+                        font-weight: bold;
+                        color: #2c3e50;
+                    "
+                >
+                    Amount to Dispense <span style="color: red">*</span>
+                </label>
+                <input
+                    type="number"
+                    name="amount"
+                    min="1"
+                    max="{{ medInv.amount if medInv else 999 }}"
+                    required
+                    style="
+                        width: 100%;
+                        padding: 10px;
+                        border: 1px solid #bdc3c7;
+                        border-radius: 5px;
+                        font-size: 14px;
+                    "
+                    placeholder="Enter quantity"
+                />
+                {% if medInv and medInv.amount < 10 %}
+                <small style="color: #e74c3c; font-weight: bold"
+                    >Warning: Low stock ({{ medInv.amount }} left)</small
+                >
+                {% endif %}
+            </div>
+
+            <!-- submit -->
+            <div style="text-align: center">
+                <button
+                    type="submit"
+                    style="
+                        padding: 10px 20px;
+                        background: #e67e22;
+                        color: white;
+                        border: none;
+                        border-radius: 3px;
+                        cursor: pointer;
+                        font-size: 16px;
+                    "
+                >
+                    Dispense Medicine
+                </button>
+            </div>
         </form>
     </div>
 </div>
