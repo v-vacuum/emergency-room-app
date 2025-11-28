@@ -41,7 +41,7 @@ CREATE TABLE `patient` (
   CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0),
   CONSTRAINT `chk_patient_phone_length` CHECK (CHAR_LENGTH(`phoneNumber`) = 10),
   CONSTRAINT `chk_patient_healthCareNo_positive` CHECK (`healthCareNo` > 0)
-
+  
   -- Must be validated in app code, CURDATE must be transformed into a non changing value.
   -- CONSTRAINT `chk_dob_valid` CHECK (`dob` < CURDATE())
 
@@ -109,10 +109,10 @@ CREATE TABLE `encounter` (
   `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT 'waiting',
   `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT 'walk in',
 
-  PRIMARY KEY (`encounterID`),
-  KEY `patientID` (`patientID`),
+  -- Encounter is a weak entity of patient
+  PRIMARY KEY (`patientID`, `encounterID`),
 
-  CONSTRAINT `encounter_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -136,10 +136,9 @@ DROP TABLE IF EXISTS `ambulance`;
 CREATE TABLE `ambulance` (
   `licenseNo` VARCHAR(8) NOT NULL,
   `paramedicName` VARCHAR(50) NOT NULL,
-  `ambulanceStatus` enum('occupied','maintenance','outOfService') DEFAULT 'outOfService',
   `unitCode` int(4) NOT NULL,
 
-  PRIMARY KEY (`licenseNo`, `paramedicName`)
+  PRIMARY KEY (`licenseNo`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -165,18 +164,15 @@ CREATE TABLE `room` (
   `floor` enum('1', '2', '3') NOT NULL,
   `triageZone` enum('1', '2', '3', '4', '5') DEFAULT NULL,
   `roomStatus` enum('occupied', 'available') DEFAULT 'available',
-  `encounterID` VARCHAR(10) NOT NULL,
-  `patientID` VARCHAR(11) NOT NULL,
+  `patientID` VARCHAR(11) DEFAULT NULL,
+  `encounterID` VARCHAR(10) DEFAULT NULL,
 
   PRIMARY KEY (`roomNumber`),
-  KEY `encounterID` (`encounterID`),
-  KEY `patientID` (`patientID`),
 
-  CONSTRAINT `room_ibfk_1` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
-  CONSTRAINT `room_ibfk_2` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`),
+
   -- Natural: non-negative and non-zero
-  CONSTRAINT `chk_room_number_natural` CHECK (`roomNumber` > 0),
-  CONSTRAINT `chk_room_floor_natural` CHECK (`floor` > 0)
+  CONSTRAINT `chk_room_number_natural` CHECK (`roomNumber` > 0)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -199,23 +195,20 @@ DROP TABLE IF EXISTS `billingInvoice`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `billingInvoice` (
-  `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
+  `encounterID` VARCHAR(10) NOT NULL,
+  `invoiceID` int(7) NOT NULL,
   `policyNumber` int(11) NOT NULL,
-  `invoiceID` int(7) NOT NULL AUTO_INCREMENT,
   `invoiceDate` date NOT NULL,  -- Handle getting current date in app code
   -- Default to these values: billing invoice exists as soon as encounter is created, from there update its attributes
   `subTotal` DECIMAL(10,2) DEFAULT 0,
-  `billingStatus` enum('final','draft','paid') DEFAULT 'draft',
+  `billingStatus` enum('final','draft','paid') DEFAULT 'draft', 
 
-  PRIMARY KEY (`invoiceID`),
-  KEY `encounterID` (`encounterID`),
-  KEY `policyNumber` (`policyNumber`),
-  KEY `patientID` (`patientID`),
+  -- Billing invoice is a weak entity of encounter (which is a weak entity of patient)
+  PRIMARY KEY (`patientID`, `encounterID`, `invoiceID`),
 
-  CONSTRAINT `billinginvoice_ibfk_1` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
-  CONSTRAINT `billinginvoice_ibfk_2` FOREIGN KEY (`policyNumber`) REFERENCES `insurance` (`policyNumber`),
-  CONSTRAINT `billinginvoice_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`),
+
   CONSTRAINT `chk_subtotal_positive` CHECK (`subTotal` >= 0)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -239,17 +232,14 @@ DROP TABLE IF EXISTS `delivers`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `delivers` (
   `licenseNo` VARCHAR(20) NOT NULL,
-  `paramedicName` VARCHAR(50) DEFAULT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
-  KEY `licenseNo` (`licenseNo`,`paramedicName`),
-  KEY `encounterID` (`encounterID`),
-  KEY `patientID` (`patientID`),
+  -- delivers is a relationship between ambulance and encounter
+  PRIMARY KEY (`licenseNo`, `patientID`, `encounterID`),
 
-  CONSTRAINT `delivers_ibfk_1` FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`),
-  CONSTRAINT `delivers_ibfk_2` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
-  CONSTRAINT `delivers_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -273,11 +263,13 @@ DROP TABLE IF EXISTS `emergencyContact`;
 CREATE TABLE `emergencyContact` (
   `patientID` VARCHAR(11) NOT NULL,
   `contactName` VARCHAR(50) DEFAULT NULL,
-  `contactPhoneNo` int(10) DEFAULT NULL,
+  `contactPhoneNo` int(10) NOT NULL,
 
-  KEY `patientID` (`patientID`),
+  -- Emergency contact is a multivalued attribute of patientID
+  PRIMARY KEY(`patientID`, `contactPhoneNo`),
 
-  CONSTRAINT `emergencycontact_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+
   CONSTRAINT `chk_contact_phone_pos` CHECK (`contactPhoneNo` >= 0)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -302,16 +294,15 @@ DROP TABLE IF EXISTS `ERHandoff`;
 CREATE TABLE `ERHandoff` (
   `handOffID` int NOT NULL AUTO_INCREMENT,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `paramedicName` VARCHAR(50) NOT NULL,
+  `hospitalName` VARCHAR(50) NOT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
 
-  PRIMARY KEY (`handOffID`),
-  KEY `licenseNo` (`licenseNo`,`paramedicName`),
+  -- ERHandoff is a weak entity of ambulance
+  PRIMARY KEY (`handOffID`, `licenseNo`),
 
-  CONSTRAINT `erhandoff_ibfk_1` FOREIGN KEY (`licenseNo`, `paramedicName`) REFERENCES `ambulance` (`licenseNo`, `paramedicName`) ON UPDATE CASCADE
-
-
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
+  
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -324,40 +315,6 @@ LOCK TABLES `ERHandoff` WRITE;
 /*!40000 ALTER TABLE `ERHandoff` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `generates`
---
-
-DROP TABLE IF EXISTS `generates`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `generates` (
-  `policyNumber` int NOT NULL,
-  `patientID` VARCHAR(11) NOT NULL,
-  `invoiceID` int(7) NOT NULL,
-  `encounterID` VARCHAR(10) NOT NULL,
-
-  KEY `policyNumber` (`policyNumber`),
-  KEY `patientID` (`patientID`),
-  KEY `invoiceID` (`invoiceID`),
-  KEY `encounterID` (`encounterID`),
-
-  CONSTRAINT `generates_ibfk_1` FOREIGN KEY (`policyNumber`) REFERENCES `insurance` (`policyNumber`),
-  CONSTRAINT `generates_ibfk_2` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `generates_ibfk_3` FOREIGN KEY (`invoiceID`) REFERENCES `billingInvoice` (`invoiceID`),
-  CONSTRAINT `generates_ibfk_4` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `generates`
---
-
-LOCK TABLES `generates` WRITE;
-/*!40000 ALTER TABLE `generates` DISABLE KEYS */;
-/*!40000 ALTER TABLE `generates` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `insurance`
@@ -369,15 +326,16 @@ DROP TABLE IF EXISTS `insurance`;
 CREATE TABLE `insurance` (
   `patientID` VARCHAR(11) NOT NULL,
   `policyNumber` int(11) NOT NULL,
-  `memberId` int(10) NOT NULL,
+  `memberID` int(10) NOT NULL,
   `memberName` VARCHAR(50) NOT NULL,
   `companyName` VARCHAR(50) NOT NULL,
   `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
 
-  PRIMARY KEY (`policyNumber`),
-  KEY `patientID` (`patientID`),
+  -- insurance is a weak entity of patient
+  PRIMARY KEY (`patientID`, `policyNumber`),
 
-  CONSTRAINT `insurance_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+
   CONSTRAINT `chk_policyNumber_nonNegative` CHECK (`policyNumber` >= 0),
   CONSTRAINT `chk_coverage_nonnegative` CHECK (`coverageAvailable` >= 0)
 
@@ -404,18 +362,14 @@ CREATE TABLE `invoiceAdjustment` (
   `encounterID` VARCHAR(10) NOT NULL,
   `policyNumber` int NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
-  `invoiceID` int DEFAULT NULL,
-  `coverageProvided` DECIMAL(10,2) DEFAULT NULL,
+  `invoiceID` int NOT NULL,
+  `coverageProvided` DECIMAL(10,2) DEFAULT 0,
 
-  KEY `encounterID` (`encounterID`),
-  KEY `policyNumber` (`policyNumber`),
-  KEY `patientID` (`patientID`),
-  KEY `invoiceID` (`invoiceID`),
+  -- invoiceAdjustment is a relationship between insurance and billingInvoice
+  PRIMARY KEY (`patientID`, `encounterID`, `invoiceID`, `policyNumber`),
 
-  CONSTRAINT `invoiceadjustment_ibfk_1` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
-  CONSTRAINT `invoiceadjustment_ibfk_2` FOREIGN KEY (`policyNumber`) REFERENCES `insurance` (`policyNumber`),
-  CONSTRAINT `invoiceadjustment_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `invoiceadjustment_ibfk_4` FOREIGN KEY (`invoiceID`) REFERENCES `billingInvoice` (`invoiceID`)
+  FOREIGN KEY (`patientID`, `policyNumber`) REFERENCES `insurance` (`patientID`, `policyNumber`),
+  FOREIGN KEY (`patientID`, `encounterID`, `invoiceID`) REFERENCES `billingInvoice` (`patientID`, `encounterID`, `invoiceID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -429,37 +383,6 @@ LOCK TABLES `invoiceAdjustment` WRITE;
 /*!40000 ALTER TABLE `invoiceAdjustment` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `medDisp`
---
-
-DROP TABLE IF EXISTS `medDisp`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `medDisp` (
-  `dispByEmployeeID` int NOT NULL,
-  `adminMethod` text DEFAULT ('Not specified'),
-  `dispTime` timestamp NULL DEFAULT NULL,
-  `medName` VARCHAR(100) NOT NULL,
-  `strength` int NOT NULL,
-  `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
-
-  PRIMARY KEY (`dispByEmployeeID`),
-  KEY `medName` (`medName`,`strength`,`dosageForm`),
-
-  CONSTRAINT `meddisp_ibfk_1` FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `medDisp`
---
-
-LOCK TABLES `medDisp` WRITE;
-/*!40000 ALTER TABLE `medDisp` DISABLE KEYS */;
-/*!40000 ALTER TABLE `medDisp` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `medInv`
@@ -495,6 +418,41 @@ UNLOCK TABLES;
 
 
 --
+-- Table structure for table `medDisp`
+--
+
+DROP TABLE IF EXISTS `medDisp`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `medDisp` (
+  `medDispID` int NOT NULL AUTO_INCREMENT,
+  `medName` VARCHAR(100) NOT NULL,
+  `strength` int NOT NULL,
+  `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
+  `dispByEmployeeID` int NOT NULL,
+  `amount` int DEFAULT 0,
+  `adminMethod` text DEFAULT ('Not specified'),
+  `dispTime` timestamp NULL DEFAULT NULL,
+
+  -- medDisp is a weak entity of medInv
+  PRIMARY KEY (`medDispID`),
+
+  FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `medDisp`
+--
+
+LOCK TABLES `medDisp` WRITE;
+/*!40000 ALTER TABLE `medDisp` DISABLE KEYS */;
+/*!40000 ALTER TABLE `medDisp` ENABLE KEYS */;
+UNLOCK TABLES;
+
+
+--
 -- Table structure for table `prescribedByDoc`
 --
 
@@ -505,19 +463,16 @@ CREATE TABLE `prescribedByDoc` (
   `patientID` VARCHAR(11) NOT NULL,
   `employeeID` int(11) NOT NULL,
   `dispByEmployeeID` int(11) NOT NULL,
-  `medName` VARCHAR(100) DEFAULT NULL,
+  `medName` VARCHAR(100) NOT NULL,
   `strength` int NOT NULL,
   `dosageForm` enum('Pill', 'Liquid', 'IV') NOT NULL,
 
-  KEY `medName` (`medName`,`strength`,`dosageForm`),
-  KEY `dispByEmployeeID` (`dispByEmployeeID`),
-  KEY `employeeID` (`employeeID`),
-  KEY `patientID` (`patientID`),
+  -- prescribedByDoc is a ternary relationship between patient, doctor, and medDisp
+  PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`),
 
-  CONSTRAINT `prescribedbydoc_ibfk_1` FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`),
-  CONSTRAINT `prescribedbydoc_ibfk_2` FOREIGN KEY (`dispByEmployeeID`) REFERENCES `medDisp` (`dispByEmployeeID`),
-  CONSTRAINT `prescribedbydoc_ibfk_3` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
-  CONSTRAINT `prescribedbydoc_ibfk_4` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
+  FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -540,16 +495,15 @@ DROP TABLE IF EXISTS `resultsIn`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `resultsIn` (
   `handOffID` int NOT NULL,
+  `licenseNo` VARCHAR(8) NOT NULL,
   `encounterID` VARCHAR(10) NOT NULL,
   `patientID` VARCHAR(11) NOT NULL,
 
-  KEY `handOffID` (`handOffID`),
-  KEY `encounterID` (`encounterID`),
-  KEY `patientID` (`patientID`),
+  -- resultsIn is the relationship between ERHandoff and encounter
+  PRIMARY KEY (`handOffID`, `licenseNo`, `patientID`, `encounterID`),
 
-  CONSTRAINT `resultsin_ibfk_1` FOREIGN KEY (`handOffID`) REFERENCES `ERHandoff` (`handOffID`),
-  CONSTRAINT `resultsin_ibfk_2` FOREIGN KEY (`encounterID`) REFERENCES `encounter` (`encounterID`),
-  CONSTRAINT `resultsin_ibfk_3` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+  FOREIGN KEY (`handOffID`, `licenseNo`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`),
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -574,11 +528,11 @@ CREATE TABLE `treatedByDoc` (
   `patientID` VARCHAR(11) NOT NULL,
   `employeeID` int(11) NOT NULL,
 
-  KEY `patientID` (`patientID`),
-  KEY `employeeID` (`employeeID`),
+  -- treatedByDoc is a relationship between patient and doctor
+  PRIMARY KEY (`patientID`, `employeeID`),
 
-  CONSTRAINT `treatedbydoc_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `treatedbydoc_ibfk_2` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -603,11 +557,11 @@ CREATE TABLE `triagedByNurse` (
   `patientID` VARCHAR(11) NOT NULL,
   `employeeID` int(11) NOT NULL,
 
-  KEY `patientID` (`patientID`),
-  KEY `employeeID` (`employeeID`),
+  -- triagedByNurse is a relationship between patient and nurse
+  PRIMARY KEY (`patientID`, `employeeID`),
 
-  CONSTRAINT `triagedbynurse_ibfk_1` FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  CONSTRAINT `triagedbynurse_ibfk_2` FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

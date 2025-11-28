@@ -77,42 +77,88 @@
     </div>
 </div>
 
-<script>
-    let selectedPatientId = null;
+<!-- this is the form popup -->
+<div class="form-popup" id="econtactForm">
+    <form method="POST" action="/add-emergency-contact" class="form-container">
+        <input type="hidden" name="patientID" id="formPatientID" value="" />
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Contact Name</label
+            >
+            <input
+                type="text"
+                name="contactName"
+                maxlength="100"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
 
-    function selectPatient(patientId) {
-        // remove previous selection
-        if (selectedPatientId) {
-            const prevSelected = document.getElementById(
-                "patient-" + selectedPatientId,
-            );
-            if (prevSelected) prevSelected.classList.remove("selected");
+        <div style="margin-bottom: 15px">
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Contact Phone Number <span style="color: red">*</span></label
+            >
+            <input
+                type="number"
+                name="contactPhoneNumber"
+                required
+                min="0"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+        </div>
+
+        <div class="window-controls">
+            <button type="submit" style="background: #e67e22">Submit</button>
+            <button onclick="closeForm()">Close</button>
+        </div>
+    </form>
+
+    <script>
+        let selectedPatientId = null;
+
+        function selectPatient(patientId) {
+            // remove previous selection
+            if (selectedPatientId) {
+                const prevSelected = document.getElementById(
+                    "patient-" + selectedPatientId,
+                );
+                if (prevSelected) prevSelected.classList.remove("selected");
+            }
+
+            // highlight selection in orange
+            const selected = document.getElementById("patient-" + patientId);
+            if (selected) selected.classList.add("selected");
+            selectedPatientId = patientId;
+
+            // show create encounter button in top right corner
+            document.getElementById("createEncounterBtn").style.display =
+                "block";
+
+            // load patient details
+            fetch("/patient-details/" + patientId)
+                .then((response) => response.json())
+                .then((data) => {
+                    displayPatientInfo(data); //display using the function below
+                })
+                .catch((error) => {
+                    //error otheroise
+                    document.getElementById("patientInfo").innerHTML =
+                        '<p style="color: #e74c3c;">Error loading patient details</p>';
+                });
         }
 
-        // highlight selection in orange
-        const selected = document.getElementById("patient-" + patientId);
-        if (selected) selected.classList.add("selected");
-        selectedPatientId = patientId;
-
-        // show create encounter button in top right corner
-        document.getElementById("createEncounterBtn").style.display = "block";
-
-        // load patient details
-        fetch("/patient-details/" + patientId)
-            .then((response) => response.json())
-            .then((data) => {
-                displayPatientInfo(data); //display using the function below
-            })
-            .catch((error) => {
-                //error otheroise
-                document.getElementById("patientInfo").innerHTML =
-                    '<p style="color: #e74c3c;">Error loading patient details</p>';
-            });
-    }
-
-    function displayPatientInfo(patient) {
-        const infoDiv = document.getElementById("patientInfo");
-        infoDiv.innerHTML = `
+        function displayPatientInfo(patient) {
+            const infoDiv = document.getElementById("patientInfo");
+            infoDiv.innerHTML = `
             <h2 style="margin-bottom: 20px; color: #2c3e50;">Patient Details</h2>
             <table style="width: 100%; border-collapse: collapse;">
                 <tr style="border-bottom: 1px solid #ecf0f1;">
@@ -149,7 +195,11 @@
                 </tr>
             </table>
 
-            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #2c3e50;">Emergency Contacts</h3>
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #2c3e50;">Emergency Contacts
+              <div class="list-button">
+                  <button onclick="openForm()">Add Contact</button>
+              </div>
+            </h3>
             <div id="emergencyContacts">
                 ${
                     patient.emergencyContacts &&
@@ -175,7 +225,7 @@
                 <h3 style="color: #2c3e50;">
                     Insurances
                 </h3>
-                <button onclick="openForm()"
+                <button onclick="openInsuranceForm()"
                         style="background-color: #7f8c8d; 
                                 color: white;
                                 border-width: 0px;
@@ -320,12 +370,12 @@
 
                     <div class="window-controls">
                         <button type="submit" style="background: #e67e22">Submit</button>
-                        <button onclick="closeForm()">Close</button>
+                        <button onclick="closeInsuranceForm()">Close</button>
                     </div>
                 </form>
             </div>
         `;
-    }
+        }
 
     function createEncounter() {
         //switches page to the create encounter page, and also passes the patient id to that page
@@ -335,44 +385,54 @@
         }
     }
 
-    function openForm() {
+    function openInsuranceForm() {
         document.getElementById("insuranceForm").style.display = "flex"; // Show the form
     }
 
-    function closeForm() {
+    function closeInsuranceForm() {
         document.getElementById("insuranceForm").style.display = "none"; // Hide the form
     }
 
-    function searchPatients() {
-        //search pateitns
-        const searchValue = document
-            .getElementById("searchInput")
-            .value.toLowerCase();
-        const items = document.querySelectorAll(".list-item");
+        function searchPatients() {
+            //search pateitns
+            const searchValue = document
+                .getElementById("searchInput")
+                .value.toLowerCase();
+            const items = document.querySelectorAll(".list-item");
 
-        items.forEach((item) => {
-            const text = item.textContent.toLowerCase();
-            if (text.includes(searchValue)) {
-                item.style.display = "block";
-            } else {
-                item.style.display = "none";
-            }
-        });
-    }
+            items.forEach((item) => {
+                const text = item.textContent.toLowerCase();
+                if (text.includes(searchValue)) {
+                    item.style.display = "block";
+                } else {
+                    item.style.display = "none";
+                }
+            });
+        }
 
-    function sortPatients() {
-        //this is the select to sort by option but doesnt work yet
-        const sortValue = document.getElementById("sortSelect").value;
-        const list = document.getElementById("patientsList");
-        const items = Array.from(list.getElementsByClassName("list-item"));
+        function sortPatients() {
+            //this is the select to sort by option but doesnt work yet
+            const sortValue = document.getElementById("sortSelect").value;
+            const list = document.getElementById("patientsList");
+            const items = Array.from(list.getElementsByClassName("list-item"));
 
-        items.sort((a, b) => {
-            const textA = a.textContent.toLowerCase();
-            const textB = b.textContent.toLowerCase();
-            return textA.localeCompare(textB);
-        });
+            items.sort((a, b) => {
+                const textA = a.textContent.toLowerCase();
+                const textB = b.textContent.toLowerCase();
+                return textA.localeCompare(textB);
+            });
 
-        items.forEach((item) => list.appendChild(item));
-    }
-</script>
-{% endblock %}
+            items.forEach((item) => list.appendChild(item));
+        }
+
+        function openForm() {
+            document.getElementById("formPatientID").value = selectedPatientId; // pass patient id
+            document.getElementById("econtactForm").style.display = "flex"; // show the form
+        }
+
+        function closeForm() {
+            document.getElementById("econtactForm").style.display = "none"; // hdie the form
+        }
+    </script>
+    {% endblock %}
+</div>
