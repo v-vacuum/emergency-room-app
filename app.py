@@ -1,3 +1,4 @@
+import random
 from flask import Flask, render_template_string, render_template, request, redirect, url_for, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text, ForeignKey
@@ -418,11 +419,45 @@ def add_medicine():
         flash(f"Error adding medicine: {str(e)}", "danger")
         return redirect(url_for('medinv'))
 
-
-
-@app.route('/add-insurance')
+#this is not a page, but is used to add new medicine into the system
+@app.route('/add-insurance', methods=['POST'])
 def add_insurance():
-    return
+    try:
+        patientID = request.form.get('patientID')
+        policyNumber = int(request.form.get('policyNumber'))
+        memberID = int(request.form.get('memberID'))
+        memberName = request.form.get('memberName')
+        companyName = request.form.get('companyName')
+
+        #check for existing medicine
+        existing = Insurance.query.filter_by(
+            patientID=patientID,
+            policyNumber=policyNumber
+        ).first()
+
+        if existing: #if there is already an existing medicine, the update
+            msg = "Insurance already exists."
+        else:
+            # create new row
+            new_insurance = Insurance(
+                patientID=patientID,
+                policyNumber=policyNumber,
+                memberID=memberID,
+                memberName=memberName,
+                companyName=companyName,
+                coverageAvailable=random.randint(1, 10000)
+            )
+            db.session.add(new_insurance)
+            msg = "New insurance added."
+        db.session.commit()
+
+        flash(msg, "success")
+        return redirect(url_for('view_patients'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error adding insurance: {str(e)}", "danger")
+        return redirect(url_for('view_patients'))
 
 if __name__ == '__main__':
     app.run(debug=True)
