@@ -121,11 +121,11 @@ class ERHandoff(db.Model):
 
     handoffID = db.Column('handOffID', db.Integer, primary_key=True, autoincrement=True)
 
-    encounterID = db.Column(
-        db.String(10),
-        db.ForeignKey('encounter.encounterID'),
-        nullable=False
-    )
+    # encounterID = db.Column(
+    #     db.String(10),
+    #     db.ForeignKey('encounter.encounterID'),
+    #     nullable=False
+    # )
 
     licenseNo = db.Column(db.String(8), primary_key=True, nullable=False)
     paramedicName = db.Column(db.String(50), nullable=False)
@@ -134,7 +134,7 @@ class ERHandoff(db.Model):
     hospitalName = db.Column(db.String(100))
     notes = db.Column(db.Text)
 
-    encounter = db.relationship('Encounter', backref='erhandoffs')
+    # encounter = db.relationship('Encounter', backref='erhandoffs')
 
 
 class PrescribedByDoc(db.Model):
@@ -351,7 +351,8 @@ def encounter_details(encounter_id):
 @app.route('/transfers')
 def transfers():
     try:
-        # join ERHandoff with Encounter, Patient, Ambulance so we can show useful info
+        # join ERHandoff with Encounter, Patient, Ambulance so we can show useful
+        # ERhandoff encounter id issue here
         results = (
             db.session.query(ERHandoff, Encounter, Patient, Ambulance)
             .join(Encounter, ERHandoff.encounterID == Encounter.encounterID)
@@ -423,7 +424,7 @@ def add_transfer():
 
             # 3) always create an ERHandoff row to represent this transfer
             new_handoff = ERHandoff(
-                encounterID=new_encounter.encounterID,
+                # encounterID=new_encounter.encounterID,
                 licenseNo=license_no,
                 paramedicName=paramedic_name,  # 🔹 add this
                 hospitalName=hospital_name if is_er_handoff else None,
