@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import uuid
 from datetime import datetime
 
+from sqlalchemy.orm.scoping import QueryPropertyDescriptor
 from sqlalchemy.sql import Nullable
 from sqlalchemy import Column, Integer, String, BigInteger, Text, Enum, Date, DateTime, ForeignKeyConstraint, ForeignKey
 from sqlalchemy.sql.base import CompileState
@@ -52,15 +53,15 @@ class EmergencyContact(db.Model):
 # using a composite pk using patientId and contact name, so that each patient can have multiple emergency contact
 # but each contact name must be unique per patient
     patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
-    contactName = Column(String(50), primary_key=True)
-    contactPhoneNo = Column(Integer)
+    contactName = Column(String(50))
+    contactPhoneNo = Column(Integer, primary_key=True, nullable=False)
 
 # define encounter model
 class Encounter(db.Model):
     __tablename__ = 'encounter'
 
-    encounterID = Column(String(10), primary_key=True)
-    patientID = Column(String(11), db.ForeignKey('patient.patientID'), nullable=False)
+    encounterID = Column(String(10), primary_key=True, nullable=False)
+    patientID = Column(String(11), db.ForeignKey('patient.patientID'), primary_key=True, nullable=False)
     triageLevel = Column(Enum('1', '2', '3', '4', '5'), default='5')
     checkInTime = Column(DateTime)
     encounterStatus = Column(Enum('checked in', 'waiting', 'seen', 'discharge'), default='waiting')
@@ -71,7 +72,7 @@ class MedInv(db.Model):
     __tablename__ = 'medInv'
 
     medName = Column(String(100), primary_key=True, nullable=False)
-    strength = Column(BigInteger, primary_key=True, nullable=False)
+    strength = Column(Integer, primary_key=True, nullable=False)
     dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
     cost = Column(db.Numeric(10,2), default=0) #decimal 10 digits, 2 after decimal point
     expiry = Column(Date)
@@ -86,7 +87,7 @@ class MedDisp(db.Model):
     dispTime = Column(Date)
     #weak entity, so these are part of composite key
     medName = Column(String(100), primary_key=True, nullable=False)
-    strength = Column(BigInteger, primary_key=True, nullable=False)
+    strength = Column(Integer, primary_key=True, nullable=False)
     dosageForm = Column(Enum('Pill', 'Liquid', 'IV'), primary_key=True, nullable=False)
 
     #foreign key constraints?
@@ -327,7 +328,8 @@ def employees():
 def medinv():
     try:
         medInv = MedInv.query.order_by(MedInv.medName).all()
-        return render_template('medInv.html', medInv=medInv)
+        medDisp = MedDisp.query.order_by(MedDisp.dispTime.desc()).all()
+        return render_template('medInv.html', medInv=medInv, medDisp=medDisp)
     except Exception as e:
         flash(f'Error loading medicine: {str(e)}', 'danger')
         return render_template('medInv.html', medInv=[])
