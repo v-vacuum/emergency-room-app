@@ -1,0 +1,310 @@
+{% extends "base.html" %} {% block content %}
+<div class="floor-toggle-group" style="margin-top: 15px;">
+    <label>
+        <!-- Select floor 1 by default -->
+        <input type="radio" name="floor" value="1" checked>
+        <span class="floor-toggle-bar">Floor 1</span>
+    </label>
+
+    <label>
+        <input type="radio" name="floor" value="2">
+        <span class="floor-toggle-bar">Floor 2</span>
+    </label>
+
+     <label>
+        <input type="radio" name="floor" value="3">
+        <span class="floor-toggle-bar">Floor 3</span>
+    </label>
+
+    <div class="floor-container"></div>
+
+    <!-- need to hardcode floor format -->
+
+</div>
+
+<!-- this is the form popup -->
+<div class="form-popup" id="roomForm">
+    <form method="POST" action="/update-room" class="form-container">
+        <div style="margin-bottom: 15px; display: flex; justify-content: space-between;">
+            <strong id="roomNumber"></strong>
+            <strong id="status"></strong>
+        </div>
+
+    <!-- PATIENT PICKER MODAL -->
+    <div id="candidateModal" style="width: 100%;">
+        <div>
+            <label style="display: block; margin-bottom: 5px; font-weight: bold"
+                >Select Patient</label
+            >
+            <input
+                id="patientID"
+                type="text"
+                name="patientID"
+                maxlength="100"
+                style="
+                    width: 100%;
+                    padding: 8px;
+                    border: 1px solid #ddd;
+                    border-radius: 3px;
+                "
+            />
+
+            <div style="display: flex; gap: 20px;">
+                <div style="flex: 1;">
+                    <label for="searchPatientId" style="font-weight: bold;">Search by Patient ID</label>
+                    <input id="searchPatientId" type="text" placeholder="patient id"
+                        style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+                </div>
+                <div style="flex: 1;">
+                    <label for="searchPatientName" style="font-weight: bold;">Search by Patient Name</label>
+                    <input id="searchPatientName" type="text" placeholder="e.g., John Smith"
+                        style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+                </div>
+            </div>
+
+            <div id="candidateTableContainer" style="min-height: 250px; max-height: 250px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th style="position: sticky; top: 0; background-color: #f5f5f5; text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Patient ID</th>
+                            <th style="position: sticky; top: 0; background-color: #f5f5f5; text-align: left; border-bottom: 1px solid #ccc; padding: 6px;">Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="candidateTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+        <div style="margin-top: 15px;" class="window-controls">
+            <button type="submit" style="background: #e67e22">Submit</button>
+            <button type="button" onclick="closeRoomForm()">Close</button>
+        </div>
+
+    </form>
+</div>
+
+<style>
+    .floor-toggle-bar {
+        display: inline-block; 
+        background-color: #D9D9D9;
+        padding: 10px 20px;
+        cursor: pointer;
+    }
+
+    /* Hide radio button icons */
+    .floor-toggle-group input[type="radio"] {
+        display: none;
+    }
+
+    /* Highlight selected toggle */
+    input[type="radio"]:checked + .floor-toggle-bar {
+        background-color: #CB4E00;
+        color: white;
+    }
+
+    .floor-container {
+        position: relative; top: 20px;
+        width: 1300px; height: 800px;
+        background-color: #D9D9D9;
+        max-width: 1200px;
+    }
+
+    .candidate-row {
+        cursor: pointer;
+    }
+    .candidate-row:hover {
+        background-color: #f8f9fa;
+    }
+    .candidate-row.selected-row {
+        background-color: #e67e22;
+        color: white;
+    }
+
+    /* Room button styling */
+    .room-T5 {
+        position: relative; top: 5px; left: 10px;
+        vertical-align: top;
+        margin-top: -5px; margin-left:-10px;
+        border-width: 5px;
+        border-color: black;
+        width: 100px; height: 100px;
+    }
+
+    .room-T4 {
+        position: relative; top: 5px; left: 10px;
+        vertical-align: top;
+        margin-top: -5px; margin-left:-10px;
+        border-width: 5px;
+        border-color: black;
+        width: 125px; height: 125px;
+    }
+
+    .room-T3 {
+        position: relative; top: 5px; left: 10px;
+        vertical-align: top;
+        margin-top: -5px; margin-left:-10px;
+        border-width: 5px;
+        border-color: black;
+        width: 150px; height: 150px;
+    }
+
+    .room-T2 {
+        position: relative; top: 5px; left: 10px;
+        vertical-align: top;
+        margin-top: -5px; margin-left:-10px;
+        border-width: 5px;
+        border-color: black;
+        width: 175px; height: 175px;
+    }
+
+
+    .room-T1 {
+        position: relative; top: 5px; left: 10px;
+        margin-top: -5px; margin-left:-10px;
+        border-width: 5px;
+        border-color: black;
+        width: 200px; height: 200px;
+    }
+
+    .room-T5:hover,
+    .room-T4:hover,
+    .room-T3:hover,
+    .room-T2:hover,
+    .room-T1:hover {
+        background-color: #e67e22 !important; /* Background color on hover */
+}
+
+</style>
+
+<script>
+    // Initialize components
+    const floor_toggles = document.querySelectorAll('input[name="floor"]');
+    const floor_container = document.querySelector('.floor-container');
+
+    // Default to floor 1 blueprint
+    load_floor_content(1);
+
+    // Add action for toggles
+    floor_toggles.forEach(radio => {
+        radio.addEventListener('change', () => {
+            load_floor_content(radio.value);
+        });
+    });
+
+    // https://stackoverflow.com/questions/3535055/load-html-file-contents-to-div-without-the-use-of-iframes
+    function load_floor_content(floor){
+        fetch('/floor/' + floor)
+            .then(response => response.text())
+            .then(html => {
+                document.querySelector('.floor-container').innerHTML = html;
+            })
+    }
+
+    function openRoomForm(room_number) {
+        loadPatients();
+        fetch("/room-details/" + room_number)
+            .then((response) => response.json())
+            .then((room) => {
+                document.getElementById("roomNumber").textContent = "Room " + room.roomNumber;
+
+                status = "Available";
+                roomColour = "#77a6be";
+                roomTextColour = "black";
+
+                if (room.roomStatus == "occupied") {
+                    status = "Occupied"
+                    roomColour = "#9ba4a8";
+                    roomTextColour = "white";
+                }
+
+                document.getElementById("status").textContent = status;
+                document.getElementById(room_number).style.backgroundColor = roomColour;
+                document.getElementById(room_number).style.color = roomTextColour;
+                document.getElementById("patientID").value = room.patientID ? room.patientID : "None";
+            })
+
+        document.getElementById("roomForm").style.display = "flex"; // show the form
+    }
+
+    function closeRoomForm() {
+        document.getElementById("roomForm").style.display = "none"; // hdie the form
+    }
+
+    const modal = document.getElementById('candidateModal');
+
+    const tableBody = document.getElementById('candidateTableBody');
+
+    function loadPatients() {
+        fetch('/room-candidates')
+            .then(res => res.json())
+            .then(patients => {
+                tableBody.innerHTML = ''; // clear existing rows
+
+                patients.forEach(p => {
+                    const row = document.createElement('tr');
+                    row.classList.add('candidate-row');
+                    row.dataset.patientId = p.patientID;
+                    row.dataset.firstName = p.firstName;
+                    row.dataset.middleName = p.middleName || '';
+                    row.dataset.lastName = p.lastName;
+
+                    row.innerHTML = `
+                        <td style="padding:6px; border-bottom:1px solid #eee;">${p.patientID}</td>
+                        <td style="padding:6px; border-bottom:1px solid #eee;">${p.lastName}, ${p.firstName}</td>
+                    `;
+
+                    // optional: click event to select patient
+                    row.addEventListener('click', () => selectPatient(p));
+
+                    tableBody.appendChild(row);
+                });
+            });
+    }
+
+    
+    function selectPatient(patient) {
+        console.log("Selected patient:", patient.patientID, patient.firstName, patient.lastName);
+        // populate input fields or hidden form here
+        document.getElementById('patientID').value = patient.patientID;
+
+        // Remove selection from previously selected row
+        const previous = tableBody.querySelector('.selected-row');
+        if (previous) previous.classList.remove('selected-row');
+
+        // Add selection to the clicked row
+        const clickedRow = Array.from(tableBody.querySelectorAll('tr'))
+                                .find(r => r.dataset.patientId === patient.patientID);
+        if (clickedRow) clickedRow.classList.add('selected-row');
+    }
+
+    const searchPatientIdInput = document.getElementById('searchPatientId');
+    const searchPatientNameInput = document.getElementById('searchPatientName');
+
+    // call filter whenever the user types
+    searchPatientIdInput.addEventListener('input', filterCandidates);
+    searchPatientNameInput.addEventListener('input', filterCandidates);
+
+
+    function filterCandidates() {
+        const patientIdFilter = searchPatientIdInput.value.toLowerCase();
+        const patientNameFilter = searchPatientNameInput.value.toLowerCase();
+
+        const rows = tableBody.querySelectorAll('tr');
+        rows.forEach(row => {
+            const pid = row.dataset.patientId.toLowerCase();
+            const fullName = (row.dataset.firstName + ' ' +
+                              row.dataset.middleName + ' ' +
+                              row.dataset.lastName).toLowerCase();
+
+            const matchPid = !patientIdFilter || pid.includes(patientIdFilter);
+            const matchName = !patientNameFilter || fullName.includes(patientNameFilter);
+
+            row.style.display = (matchPid && matchName) ? '' : 'none';
+        });
+    }
+
+</script>
+
+{% endblock %}
