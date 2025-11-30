@@ -19,7 +19,7 @@ N_PATIENTS = 60
 N_EMPLOYEES = 28
 N_AMBULANCES = 20
 N_ENCOUNTERS = 150
-N_ROOMS = 60
+N_ROOMS = 54
 N_INSURANCES = 65
 N_BILLING = 125
 N_ERHANDOFF = 80
@@ -199,7 +199,7 @@ def insert_rooms(conn, occupied_pairs):
     # Initalize floors and subRoomNumbers with default values
     # A room number is composed as: floor + subRoomNumber, if floor = 1 and subRoomNumber = 1, roomNumber = 101
     floors = list(range(1, 4))
-    roomNumbers = list(range(1, 21))
+    roomNumbers = list(range(1, 19))
 
     # Randomly create occupied rooms using a random sample of encounters
     for enc_id, pat_id in occupied_pairs:
