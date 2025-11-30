@@ -1,25 +1,25 @@
 {% extends "base.html" %} {% block content %}
-<div class="floor-toggle-group" style="margin-top: 15px;">
-    <label>
-        <!-- Select floor 1 by default -->
-        <input type="radio" name="floor" value="1" checked>
-        <span class="floor-toggle-bar">Floor 1</span>
-    </label>
+<div>
+    <div class="floor-toggle-group" style="margin-top: 15px;">
+        <label>
+            <!-- Select floor 1 by default -->
+            <input type="radio" name="floor" value="1" checked>
+            <span class="floor-toggle-bar">Floor 1</span>
+        </label>
 
-    <label>
-        <input type="radio" name="floor" value="2">
-        <span class="floor-toggle-bar">Floor 2</span>
-    </label>
+        <label>
+            <input type="radio" name="floor" value="2">
+            <span class="floor-toggle-bar">Floor 2</span>
+        </label>
 
-     <label>
-        <input type="radio" name="floor" value="3">
-        <span class="floor-toggle-bar">Floor 3</span>
-    </label>
+        <label>
+            <input type="radio" name="floor" value="3">
+            <span class="floor-toggle-bar">Floor 3</span>
+        </label>
+    </div>
 
     <div class="floor-container" style="overflow: hidden;"></div>
-
     <!-- need to hardcode floor format -->
-
 </div>
 
 <!-- this is the form popup -->
