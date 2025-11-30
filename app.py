@@ -93,6 +93,17 @@ class MedInv(db.Model):
     expiry = Column(Date)
     amount = Column(Integer, default=0)
 
+
+class Room(db.Model):
+    __tablename__ = 'room'
+
+    roomNumber = db.Column(db.Integer, primary_key = True)
+    floor = db.Column(db.Enum('1', '2', '3'), nullable = False)
+    triageZone = db.Column(db.Enum('1', '2', '3', '4', '5'))
+    roomStatus = db.Column(db.Enum('occupied', 'available'), nullable = False)
+    encounterID = db.Column(db.String(10), ForeignKey("encounter.encounterID") )
+    patientID = db.Column(db.String(11), ForeignKey("patient.patientID"))
+
 #define med disp
 class MedDisp(db.Model):
     __tablename__ = 'medDisp'
@@ -516,11 +527,6 @@ def add_encounters():
                            page_name='Add Encounter',
                            patients=patients)
 
-# more placeholders
-@app.route('/rooms')
-def rooms():
-    return render_template('placeholder.html', page_name='Rooms')
-
 @app.route('/employees')
 def employees():
     return render_template('placeholder.html', page_name='Employees')
@@ -763,6 +769,79 @@ def add_insurance():
         db.session.rollback()
         flash(f"Error adding insurance: {str(e)}", "danger")
         return redirect(url_for('view_patients'))
+
+@app.route('/rooms')
+def view_rooms():
+    return render_template('room_templates/view_rooms.html')
+
+@app.route("/floor/<int:floor>")
+def get_floor_html(floor):
+    floor_file = f"room_templates/floor_{floor}.html"
+    return render_template(floor_file)
+
+@app.route('/room-details/<room_number>')
+def room_details(room_number):
+    try:
+        room = Room.query.get(int(room_number))
+        if room:
+            #return everything as son so javascript can display
+            return jsonify({
+                'roomNumber': room.roomNumber,
+                'floor': room.floor,
+                'triageZone': room.triageZone,
+                'roomStatus': room.roomStatus,
+                'patientID': room.patientID if room.patientID else None,
+                'encounterID': room.encounterID if room.encounterID else None,
+            })
+        
+        else:
+            return jsonify({'error': 'Room not found'}), 404
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    
+@app.route("/room-candidates")
+def get_room_candidates():
+    room_patients_tuples = db.session.query(Room.patientID).filter(Room.patientID.isnot(None)).all()
+
+    room_patients = []
+    for (patientID, ) in room_patients_tuples:
+        room_patients.append(patientID)
+
+    patients = db.session.query(Patient).filter(~Patient.patientID.in_(room_patients)).all()
+
+    return jsonify([
+        {"patientID": p.patientID, "firstName": p.firstName,
+         "lastName": p.lastName, "middleName": p.middleName or ""}
+        for p in patients
+    ])
+    
+# @app.route('/update-room/<room_number>')
+# def update_room(room_number):
+#     try:
+#         patient_ID = request.form.get('patientID')
+
+#         room = Room.query.get(room_number)
+#         roomPatientID = room.patientID        
+
+#         if roomPatientID == patient_ID:
+#             #no change made, do nothing
+#             print("poop")
+
+#         else:
+#             # directly modify the room's attributes
+#             roomPatientID == patient_ID
+        
+#         db.session.commit()
+
+#         flash(msg, "success")
+#         return redirect(url_for('view_rooms'))
+
+#     except Exception as e:
+#         db.session.rollback()
+#         flash(f"Error updating room: {str(e)}", "danger")
+        
+#         return redirect(url_for('view_rooms'))
 
 if __name__ == '__main__':
     app.run(debug=True)
