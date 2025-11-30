@@ -150,7 +150,17 @@
             z-index: 9999;">
     <div style="background: #fff; width: 70%; max-height: 80vh; border-radius: 8px;
                 padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); overflow-y: auto;">
-        <h2>Select Patient</h2>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0;">Select Patient</h2>
+            <button
+                type="button"
+                style="padding:6px 10px; border:1px solid #ccc; background:#fff; border-radius:4px; cursor:pointer;"
+                onclick="window.location.href='{{ url_for('transfers') }}'"
+            >
+                Back
+            </button>
+
+        </div>
 
         <div style="display: flex; gap: 20px; margin-bottom: 15px;">
             <div style="flex: 1;">
@@ -215,6 +225,8 @@
     const isERHandoffCheckbox = document.getElementById('isERHandoff');
     const handoffFields = document.getElementById('handoffFields');
 
+
+
     function updateSubmitState() {
         const hasPatient = !!hiddenPatientId.value;
         const hasParamedic = paramedicInput.value.trim() !== '';
@@ -233,6 +245,8 @@
 
     // show modal immediately on page load
     modal.style.display = 'flex';
+
+
 
     function filterCandidates() {
         const patientIdFilter = searchPatientIdInput.value.toLowerCase();
