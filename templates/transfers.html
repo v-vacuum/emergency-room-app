@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block content %}
 
+<!-- LEFT WINDOW : list of transfers -->
 <div class="window">
     <div class="window-header">
-        <h3>Transfers / ER Handoffs</h3>
+        <h3> Transfers</h3>
         <div class="window-controls">
             <button onclick="window.location.href='{{ url_for('add_transfer') }}'">+</button>
         </div>
@@ -12,16 +13,36 @@
         <div id="transfersList">
             {% if transfers %}
                 {% for handoff, encounter, patient, ambulance in transfers %}
-                <div class="list-item">
-                    <strong>
-                        Handoff ID: {{ handoff.handoffID or 'N/A' }}
-                    </strong>
+                <div
+                    class="list-item"
+                    id="transfer-{{ handoff.handoffID }}"
+                    onclick="selectTransfer('{{ handoff.handoffID }}')"
+                    data-handoff-id="{{ handoff.handoffID }}"
+                    data-encounter-id="{{ encounter.encounterID }}"
+                    data-patient-id="{{ patient.patientID }}"
+                    data-patient-name="{{ patient.lastName }}, {{ patient.firstName }}"
+                    data-ambulance-license="{{ ambulance.licenseNo if ambulance else '' }}"
+                    data-paramedic-name="{{ ambulance.paramedicName if ambulance else '' }}"
+                    data-unit-code="{{ ambulance.unitCode if ambulance else '' }}"
+                    data-time="{{ handoff.handoffTime.strftime('%Y/%m/%d %H:%M') if handoff.handoffTime else '' }}"
+                    data-hospital="{{ handoff.hospitalTransferName or '' }}"
+                    data-notes="{{ handoff.notes or '' }}"
+                >
+                    <!-- line 1: Handoff ID bold -->
+                    <div>
+                        <strong>Handoff ID: {{ handoff.handoffID or 'N/A' }}</strong>
+                    </div>
+                    <!-- line 2: patient and encounter -->
+                    <div>
+                        <strong>
+                            {{ patient.lastName }}, {{ patient.firstName }}
+                        </strong>
+                        ({{ patient.patientID }}) – Encounter: {{ encounter.encounterID }}
+                    </div>
+                    <!-- line 3: small grey text with time / ambulance / hospital -->
                     <div class="list-item-text">
-                        Encounter: {{ encounter.encounterID }}
-                        | Patient: {{ patient.patientID }} ({{ patient.lastName }}, {{ patient.firstName }})
-                        | Ambulance: {{ ambulance.licenseNo if ambulance else 'N/A' }}
-                        | Time:
                         {{ handoff.handoffTime.strftime('%Y/%m/%d %H:%M') if handoff.handoffTime else 'N/A' }}
+                        | Ambulance: {{ ambulance.licenseNo if ambulance else 'N/A' }}
                         | Hospital: {{ handoff.hospitalTransferName or 'N/A' }}
                     </div>
                 </div>
@@ -35,14 +56,112 @@
     </div>
 </div>
 
-<!-- simple right-hand window so layout matches other pages -->
+<!-- RIGHT WINDOW : transfer details (matching Encounter Info style) -->
 <div class="window">
     <div class="window-header">
         <h3>Transfer Info</h3>
     </div>
-    <div class="window-content">
+    <div class="window-content" id="transferInfo">
+        <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
+            Select a transfer to view details
         </p>
     </div>
 </div>
+
+<script>
+    let selectedHandoffId = null;
+
+    function selectTransfer(handoffId) {
+        // remove highlight from previous
+        if (selectedHandoffId) {
+            const prev = document.getElementById("transfer-" + selectedHandoffId);
+            if (prev) prev.classList.remove("selected-transfer");
+        }
+
+        const el = document.getElementById("transfer-" + handoffId);
+        if (!el) return;
+
+        el.classList.add("selected-transfer");
+        selectedHandoffId = handoffId;
+
+        // build object from data- attributes
+        const transfer = {
+            handoffId:   el.dataset.handoffId || "N/A",
+            encounterId: el.dataset.encounterId || "N/A",
+            patientId:   el.dataset.patientId || "N/A",
+            patientName: el.dataset.patientName || "N/A",
+            ambulance:   el.dataset.ambulanceLicense || "N/A",
+            paramedic:   el.dataset.paramedicName || "N/A",
+            unitCode:    el.dataset.unitCode || "N/A",
+            time:        el.dataset.time || "N/A",
+            hospital:    el.dataset.hospital || "N/A",
+            notes:       el.dataset.notes || "None"
+        };
+
+        displayTransferInfo(transfer);
+    }
+
+    function displayTransferInfo(t) {
+        const infoDiv = document.getElementById("transferInfo");
+        infoDiv.innerHTML = `
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">Transfer Details</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; width: 40%;">Handoff ID:</td>
+                    <td style="padding: 10px;">${t.handoffId}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Encounter ID:</td>
+                    <td style="padding: 10px;">${t.encounterId}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Patient:</td>
+                    <td style="padding: 10px;">${t.patientId} (${t.patientName})</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Ambulance:</td>
+                    <td style="padding: 10px;">${t.ambulance}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Paramedic:</td>
+                    <td style="padding: 10px;">${t.paramedic}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Unit Code:</td>
+                    <td style="padding: 10px;">${t.unitCode}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Transfer Time:</td>
+                    <td style="padding: 10px;">${t.time}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Receiving Hospital:</td>
+                    <td style="padding: 10px;">${t.hospital}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; vertical-align: top;">Notes:</td>
+                    <td style="padding: 10px; white-space: pre-wrap;">${t.notes}</td>
+                </tr>
+            </table>
+        `;
+    }
+
+
+    //auto-select first transfer if any
+    document.addEventListener("DOMContentLoaded", function () {
+        const first = document.querySelector("#transfersList .list-item");
+        if (first) {
+            const id = first.dataset.handoffId;
+            if (id) selectTransfer(id);
+        }
+    });
+</script>
+
+<style>
+    .list-item.selected-transfer {
+        background-color: #ecf0f1;
+        border-left: 3px solid #3498db;
+    }
+</style>
 
 {% endblock %}
