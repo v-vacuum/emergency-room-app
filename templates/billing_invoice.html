@@ -18,28 +18,26 @@
         <div class="window-content">
 
             <input type="text" placeholder="Search..."
-                   style="padding: 10px; width: 90%; border: 1px solid #ccc;
-                          border-radius: 5px; margin-bottom: 20px;">
+                style="padding: 10px; width: 90%; border: 1px solid #ccc;
+                       border-radius: 5px; margin-bottom: 20px;">
 
-          {% for b in invoices %}
-            <a href="{{ url_for('billing_detail', invoice_id=b.invoiceID) }}"
-                style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
-                        text-decoration: none; color: black;">
+            {% for b in invoices %}
+                <a href="{{ url_for('billing_detail', invoice_id=b.invoiceID) }}"
+                   style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
+                          text-decoration: none; color: black;">
 
-                
-                <strong>Invoice #{{ b.invoiceID }}</strong><br>
+                    <strong>Invoice #{{ b.invoiceID }}</strong><br>
 
-                <span style="font-size: 14px; color: #555;">
-                    Patient ID: {{ b.patientID }}
-                </span><br>
+                    <span style="font-size: 14px; color: #555;">
+                        Patient ID: {{ b.patientID }}
+                    </span><br>
 
-                <span style="font-size: 14px; color: #555;">
-                    Total: ${{ b.subTotal }}
-                </span>
+                    <span style="font-size: 14px; color: #555;">
+                        Total: ${{ b.subTotal }}
+                    </span>
 
-            </a>
+                </a>
             {% endfor %}
-
 
         </div>
     </div>
@@ -54,13 +52,12 @@
             <tr><td><b>Date:</b></td><td>{{ invoice.invoiceDate }}</td></tr>
             <tr><td><b>Total Amount:</b></td><td>${{ invoice.subTotal }}</td></tr>
             <tr><td><b>Policy:</b></td><td>{{ invoice.policyNumber }}</td></tr>
-
         </table>
 
         <br>
         <a href="/billing/{{ invoice.invoiceID }}/edit"
            style="padding: 10px 15px; background: #5a5a5a; color: white; border-radius: 4px; text-decoration: none;">
-           Edit Invoice
+            Edit Invoice
         </a>
 
         {% else %}

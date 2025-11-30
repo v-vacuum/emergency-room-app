@@ -1,38 +1,50 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<div style="padding: 20px; width: 100%;">
-
+<div style="padding: 20px;">
     <h2>Edit Invoice #{{ invoice.invoiceID }}</h2>
 
-    <form method="POST" style="max-width: 500px;">
+    <div style="
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        max-width: 500px;
+        border: 1px solid #ccc;
+    ">
 
-        <label><strong>Subtotal ($)</strong></label>
-        <input type="number" step="0.01" name="subTotal"
-               value="{{ invoice.subTotal }}" required>
+        <form action="{{ url_for('edit_billing', invoice_id=invoice.invoiceID) }}" method="POST">
 
-        <label><strong>Policy Number</strong></label>
-        <input type="number" name="policyNumber"
-               value="{{ invoice.policyNumber }}" required>
+            <label><strong>Patient ID</strong></label>
+            <input type="text" value="{{ invoice.patientID }}" disabled style="width:100%; margin-bottom:12px;">
 
-        <br><br>
+            <label><strong>Policy Number</strong></label>
+            <input type="number" name="policyNumber" value="{{ invoice.policyNumber }}" required style="width:100%; margin-bottom:12px;">
 
-        <button type="submit"
-                style="padding: 10px 20px;
-                       background: #27ae60;
-                       color: white;
-                       border-radius: 5px;
-                       border: none;">
-            Save Changes
-        </button>
+            <label><strong>Invoice Date</strong></label>
+            <input type="text" value="{{ invoice.invoiceDate }}" disabled style="width:100%; margin-bottom:12px;">
 
-        <a href="/billing/{{ invoice.invoiceID }}"
-           style="margin-left: 12px; color: #333; text-decoration: underline;">
-            Cancel
-        </a>
+            <label><strong>Subtotal ($)</strong></label>
+            <input type="number" step="0.01" name="subTotal" value="{{ invoice.subTotal }}" required style="width:100%; margin-bottom:12px;">
 
-    </form>
+            <label><strong>Status</strong></label>
+            <select name="billingStatus" style="width:100%; margin-bottom:16px;">
+                <option value="draft" {% if invoice.billingStatus=='draft' %}selected{% endif %}>Draft</option>
+                <option value="final" {% if invoice.billingStatus=='final' %}selected{% endif %}>Final</option>
+                <option value="paid" {% if invoice.billingStatus=='paid' %}selected{% endif %}>Paid</option>
+            </select>
 
+            <button type="submit" style="
+                padding: 10px 15px;
+                background: #3498db;
+                border: none;
+                color: white;
+                border-radius: 4px;">
+                Save Changes
+            </button>
+
+            <a href="/billing" style="margin-left:10px;">Cancel</a>
+        </form>
+    </div>
 </div>
 
 {% endblock %}

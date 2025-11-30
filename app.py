@@ -321,17 +321,19 @@ def billing():
     invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
     return render_template("billing_invoice.html", invoices=invoices, invoice=None)
 
-@app.route('/billing/<int:invoice_id>')
+@app.route('/billing/<invoice_id>')
 def billing_detail(invoice_id):
     invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
-    invoice = BillingInvoice.query.get(invoice_id)
+    invoice = BillingInvoice.query.filter_by(invoiceID=invoice_id).first()
     return render_template("billing_invoice.html", invoices=invoices, invoice=invoice)
+
 
 @app.route('/billing/create', methods=['GET', 'POST'])
 def create_invoice():
     if request.method == "POST":
         try:
             new_inv = BillingInvoice(
+                invoiceID=request.form['invoiceID'],  # <-- ADD THIS
                 encounterID=request.form['encounterID'],
                 patientID=request.form['patientID'],
                 policyNumber=request.form['policyNumber'],
@@ -342,32 +344,37 @@ def create_invoice():
             db.session.add(new_inv)
             db.session.commit()
             return redirect("/billing")
+
         except Exception as e:
             db.session.rollback()
             flash(str(e), "danger")
 
-    patients = Patient.query.all()
-    return render_template("billing_invoice.html", invoices=[], invoice=None, patients=patients)
+    # GET → show add invoice page
+    return render_template("add_billing.html")
 
-@app.route('/billing/<int:invoice_id>/edit', methods=['GET', 'POST'])
+@app.route('/billing/<invoice_id>/edit', methods=['GET', 'POST'])
 def edit_billing(invoice_id):
-    invoice = BillingInvoice.query.get(invoice_id)
+    invoice = BillingInvoice.query.filter_by(invoiceID=invoice_id).first()
     if not invoice:
         flash("Invoice not found", "danger")
         return redirect("/billing")
 
     if request.method == "POST":
         try:
-            invoice.subTotal = request.form.get("subTotal")
             invoice.policyNumber = request.form.get("policyNumber")
+            invoice.subTotal = request.form.get("subTotal")
+            invoice.billingStatus = request.form.get("billingStatus")
+
             db.session.commit()
             flash("Invoice updated!", "success")
             return redirect(f"/billing/{invoice_id}")
+
         except Exception as e:
             db.session.rollback()
             flash(str(e), "danger")
 
     return render_template("edit_billing.html", invoice=invoice)
+
 
 # generate unique patient id using uuid
 def generate_patient_id():
