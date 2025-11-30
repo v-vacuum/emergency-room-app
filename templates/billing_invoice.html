@@ -21,19 +21,26 @@
                    style="padding: 10px; width: 90%; border: 1px solid #ccc;
                           border-radius: 5px; margin-bottom: 20px;">
 
-            {% for b in invoices %}
-            <a href="/billing/{{ b.invoiceID }}"
-               style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
-                      text-decoration: none; color: black;">
+          {% for b in invoices %}
+            <a href="{{ url_for('billing_detail', invoice_id=b.invoiceID) }}"
+                style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
+                        text-decoration: none; color: black;">
+
+                
                 <strong>Invoice #{{ b.invoiceID }}</strong><br>
+
                 <span style="font-size: 14px; color: #555;">
-                    Patient: {{ b.patientName }}
+                    Patient ID: {{ b.patientID }}
                 </span><br>
+
                 <span style="font-size: 14px; color: #555;">
-                    Total: ${{ b.totalAmount }}
+                    Total: ${{ b.subTotal }}
                 </span>
+
             </a>
             {% endfor %}
+
+
         </div>
     </div>
 
@@ -43,11 +50,11 @@
         <h3>Invoice Details</h3>
 
         <table style="width: 100%; border-collapse: collapse;">
-            <tr><td><b>Invoice #:</b></td><td>{{ invoice.invoiceID }}</td></tr>
-            <tr><td><b>Patient:</b></td><td>{{ invoice.patientName }}</td></tr>
-            <tr><td><b>Date:</b></td><td>{{ invoice.date }}</td></tr>
-            <tr><td><b>Total Amount:</b></td><td>${{ invoice.totalAmount }}</td></tr>
-            <tr><td><b>Insurance:</b></td><td>{{ invoice.insuranceProvider }}</td></tr>
+            <tr><td><b>Patient ID:</b></td><td>{{ invoice.patientID }}</td></tr>
+            <tr><td><b>Date:</b></td><td>{{ invoice.invoiceDate }}</td></tr>
+            <tr><td><b>Total Amount:</b></td><td>${{ invoice.subTotal }}</td></tr>
+            <tr><td><b>Policy:</b></td><td>{{ invoice.policyNumber }}</td></tr>
+
         </table>
 
         <br>

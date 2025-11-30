@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<!-- LEFT WINDOW : Employee List -->
+<div class="window">
+    <div class="window-header">
+        <h3>Employees</h3>
+        <div class="window-controls">
+            <button onclick="openAddForm()">+</button>
+        </div>
+    </div>
+
+    <div class="window-content">
+        <div id="employeesList">
+            {% if employees %}
+                {% for emp in employees %}
+                <div class="list-item"
+                     onclick="selectEmployee('{{ emp.employeeID }}')"
+                     id="employee-{{ emp.employeeID }}">
+
+                    <div><strong>{{ emp.firstName }} {{ emp.lastName }}</strong></div>
+                    <div class="list-item-text">
+                        Employee ID: {{ emp.employeeID }}
+                    </div>
+                    <div class="list-item-text">
+                        {% if emp.isDoctor %}(Doctor){% elif emp.isNurse %}(Nurse){% else %}(Staff){% endif %}
+                    </div>
+
+                    <div class="list-button">
+                        <button onclick="event.stopPropagation(); openEditForm('{{ emp.employeeID }}')">Edit</button>
+                        <button onclick="event.stopPropagation(); deleteEmployee('{{ emp.employeeID }}')" 
+                                style="background:#e74c3c;">Delete</button>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="text-align:center;color:#7f8c8d;margin-top:20px">No employees found</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- RIGHT WINDOW : Employee Details -->
+<div class="window">
+    <div class="window-header">
+        <h3>Employee Info</h3>
+    </div>
+
+    <div class="window-content" id="employeeInfo">
+        <p style="text-align:center;color:#7f8c8d;margin-top:50px">
+            Select an employee to view details
+        </p>
+    </div>
+</div>
+
+<!-- POPUP FORM: ADD EMPLOYEE -->
+<div class="form-popup" id="addForm">
+    <form method="POST" action="/employees/add" class="form-container">
+        <h3>Add Employee</h3>
+
+        <label>Employee ID</label>
+        <input type="number" name="employeeID" required>
+
+        <label>First Name</label>
+        <input type="text" name="firstName" required>
+
+        <label>Middle Name</label>
+        <input type="text" name="middleName">
+
+        <label>Last Name</label>
+        <input type="text" name="lastName" required>
+
+        <label>Pager Number</label>
+        <input type="number" name="pagerNumber">
+
+        <label>License Number</label>
+        <input type="text" name="licenseNumber" required maxlength="6">
+
+        <label>Role</label>
+        <select name="role" required>
+            <option value="Doctor">Doctor</option>
+            <option value="Nurse">Nurse</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <div class="window-controls">
+            <button type="submit" style="background:#e67e22">Submit</button>
+            <button type="button" onclick="closeAddForm()">Close</button>
+        </div>
+    </form>
+</div>
+
+<!-- POPUP FORM: EDIT EMPLOYEE -->
+<div class="form-popup" id="editForm">
+    <form method="POST" action="" class="form-container" id="editFormElement">
+        <h3>Edit Employee</h3>
+
+        <input type="hidden" name="employeeID" id="editEmployeeID">
+
+        <label>Employee ID</label>
+        <input type="number" name="employeeID" id="editEmployeeID" required>
+
+        <label>First Name</label>
+        <input type="text" name="firstName" id="editFirstName" required>
+
+        <label>Middle Name</label>
+        <input type="text" name="middleName" id="editMiddleName">
+
+        <label>Last Name</label>
+        <input type="text" name="lastName" id="editLastName" required>
+
+        <label>Pager Number</label>
+        <input type="number" name="pagerNumber" id="editPager">
+
+        <label>License Number</label>
+        <input type="text" name="licenseNumber" id="editLicense" required maxlength="6">
+
+        <label>Role</label>
+        <select name="role" id="editRole">
+            <option value="Doctor">Doctor</option>
+            <option value="Nurse">Nurse</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <div class="window-controls">
+            <button type="submit" style="background:#e67e22">Update</button>
+            <button type="button" onclick="closeEditForm()">Close</button>
+        </div>
+    </form>
+</div>
+
+<script>
+let selectedEmployee = null;
+
+function selectEmployee(id) {
+    // remove previous highlight
+    if (selectedEmployee) {
+        document.getElementById("employee-" + selectedEmployee)?.classList.remove("selected");
+    }
+
+    // highlight new one
+    selectedEmployee = id;
+    const elem = document.getElementById("employee-" + id);
+    if (elem) elem.classList.add("selected");
+
+    // fetch JSON details
+    fetch("/employee-details/" + id)
+        .then(r => r.json())
+        .then(emp => displayEmployee(emp));
+}
+
+function displayEmployee(emp) {
+    document.getElementById("employeeInfo").innerHTML = `
+        <h2 style="margin-bottom:20px;color:#2c3e50">Employee Details</h2>
+        <table style="width:100%;border-collapse:collapse;">
+            <tr><td><b>ID:</b></td><td>${emp.employeeID}</td></tr>
+            <tr><td><b>Name:</b></td><td>${emp.firstName} ${emp.middleName || ""} ${emp.lastName}</td></tr>
+            <tr><td><b>Pager:</b></td><td>${emp.pagerNumber || "N/A"}</td></tr>
+            <tr><td><b>License:</b></td><td>${emp.licenseNumber}</td></tr>
+            <tr><td><b>Role:</b></td><td>${emp.role}</td></tr>
+        </table>
+    `;
+}
+
+function deleteEmployee(id) {
+    if (!confirm("Delete this employee?")) return;
+    window.location.href = "/employees/delete/" + id;
+}
+
+function openAddForm() {
+    document.getElementById("addForm").style.display = "flex";
+}
+
+function closeAddForm() {
+    document.getElementById("addForm").style.display = "none";
+}
+
+function openEditForm(id) {
+    event.stopPropagation();
+
+    fetch("/employee-details/" + id)
+        .then(r => r.json())
+        .then(emp => {
+            document.getElementById("editEmployeeID").value = emp.employeeID;
+            document.getElementById("editFirstName").value = emp.firstName;
+            document.getElementById("editMiddleName").value = emp.middleName || "";
+            document.getElementById("editLastName").value = emp.lastName;
+            document.getElementById("editPager").value = emp.pagerNumber || "";
+            document.getElementById("editLicense").value = emp.licenseNumber;
+
+            if (emp.role == "Doctor") document.getElementById("editRole").value = "Doctor";
+            else if (emp.role == "Nurse") document.getElementById("editRole").value = "Nurse";
+            else document.getElementById("editRole").value = "Other";
+
+            document.getElementById("editFormElement").action = "/employees/update/" + emp.employeeID;
+
+            document.getElementById("editForm").style.display = "flex";
+        });
+}
+
+function closeEditForm() {
+    document.getElementById("editForm").style.display = "none";
+}
+
+</script>
+
+{% endblock %}
