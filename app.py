@@ -808,7 +808,11 @@ def get_room_candidates():
     for (patientID, ) in room_patients_tuples:
         room_patients.append(patientID)
 
-    patients = db.session.query(Patient).filter(~Patient.patientID.in_(room_patients)).all()
+    if room_patients != []:
+        encounters = db.session.query(Encounter.patientID).filter(~Encounter.patientID.in_(room_patients), Encounter.encounterStatus!='discharge').all()
+        patient_ids = [pid for (pid,) in encounters]
+
+    patients = Patient.query.filter(Patient.patientID.in_(patient_ids)).all()
 
     return jsonify([
         {"patientID": p.patientID, "firstName": p.firstName,
@@ -816,32 +820,53 @@ def get_room_candidates():
         for p in patients
     ])
     
-# @app.route('/update-room/<room_number>')
-# def update_room(room_number):
-#     try:
-#         patient_ID = request.form.get('patientID')
+@app.route('/update-room', methods=['POST'])
+def update_room():
+    try:
+        room_number = int(request.form.get('roomNumberInput'))
+        patient_ID = request.form.get('patientID')
 
-#         room = Room.query.get(room_number)
-#         roomPatientID = room.patientID        
+        room = Room.query.get(room_number)
+        if not room:
+            flash("Room not found", "danger")
+            return redirect(url_for('view_rooms'))
 
-#         if roomPatientID == patient_ID:
-#             #no change made, do nothing
-#             print("poop")
+        # Current patient in room
+        current_patient = room.patientID
 
-#         else:
-#             # directly modify the room's attributes
-#             roomPatientID == patient_ID
-        
-#         db.session.commit()
+        if current_patient != patient_ID:
+            if not patient_ID:
+                # Remove patient
+                room.patientID = None
+                room.encounterID = None
+                room.roomStatus = "available"
+            else:
+                # Find active encounter
+                encounter = Encounter.query.filter(
+                    Encounter.patientID == patient_ID,
+                    Encounter.encounterStatus != 'discharge'
+                ).first()
 
-#         flash(msg, "success")
-#         return redirect(url_for('view_rooms'))
+                if not encounter:
+                    flash(f"No active encounter found for patient {patient_ID}", "danger")
+                    return redirect(url_for('view_rooms'))
 
-#     except Exception as e:
-#         db.session.rollback()
-#         flash(f"Error updating room: {str(e)}", "danger")
-        
-#         return redirect(url_for('view_rooms'))
+                room.patientID = patient_ID
+                room.encounterID = encounter.encounterID
+                room.roomStatus = "occupied"
+
+            db.session.commit()
+            flash("Room updated successfully", "success")
+        else:
+            flash("No changes made to the room", "info")
+
+        return redirect(url_for('view_rooms'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error updating room: {str(e)}", "danger")
+        return redirect(url_for('view_rooms'))
+
 
 if __name__ == '__main__':
     app.run(debug=True)
