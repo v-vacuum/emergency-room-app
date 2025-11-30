@@ -193,11 +193,15 @@ def insert_encounters(conn, patient_ids):
     return [(enc_id, pid) for pid, enc_id, *_ in data]
 
 def insert_rooms(conn, occupied_pairs):
-    used = set()
-    rows = []
+    used = set()    # Store used room numbers
+    rows = []       # Store rooms to put in database
+
+    # Initalize floors and subRoomNumbers with default values
+    # A room number is composed as: floor + subRoomNumber, if floor = 1 and subRoomNumber = 1, roomNumber = 101
     floors = list(range(1, 4))
     roomNumbers = list(range(1, 31))
 
+    # Randomly create occupied rooms using a random sample of encounters
     for enc_id, pat_id in occupied_pairs:
         while True:
             floor = str(random.choice(floors))
@@ -208,7 +212,8 @@ def insert_rooms(conn, occupied_pairs):
 
         used.add(roomNumber)
         rows.append((roomNumber, floor, random.choice(["1","2","3","4","5"]), "occupied", pat_id, enc_id))
-        
+    
+    # Create remaining rooms
     while len(rows) < N_ROOMS:
         for floor in floors:
             for subRoomNumber in roomNumbers:

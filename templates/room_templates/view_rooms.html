@@ -34,7 +34,7 @@
     <div id="candidateModal" style="width: 100%;">
         <div>
             <label style="display: block; margin-bottom: 5px; font-weight: bold"
-                >Select Patient</label
+                >Patient</label
             >
             <input
                 id="patientID"
@@ -222,7 +222,7 @@
                 document.getElementById("status").textContent = status;
                 document.getElementById(room_number).style.backgroundColor = roomColour;
                 document.getElementById(room_number).style.color = roomTextColour;
-                document.getElementById("patientID").value = room.patientID ? room.patientID : "None";
+                document.getElementById("patientID").value = room.patientID ? room.patientID : "";
             })
 
         document.getElementById("roomForm").style.display = "flex"; // show the form
