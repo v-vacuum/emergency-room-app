@@ -218,7 +218,6 @@
                 font-family: Arial, sans-serif;
             }
 
-            /*styles for the other stuff in the popup*/
             .form-container input,
             .form-container select,
             .form-container textarea {
@@ -232,71 +231,40 @@
         </style>
     </head>
     <body>
-        <!-- flash messages display at the top right when you do stuff like add a patient , this is the html-->
-        {% with messages = get_flashed_messages(with_categories=true) %} {% if
-        messages %}
-        <div class="flash-messages">
-            {% for category, message in messages %}
-            <div class="alert alert-{{ category }}">{{ message }}</div>
-            {% endfor %}
-        </div>
-        {% endif %} {% endwith %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
 
         <div class="main-container">
-            <!-- sidebar on left -->
-            <div class="sidebar">
-                <!-- each sidebar item checks if its the active page and highlights accordingly -->
-                <!-- each item of sidebar below  -->
+    <div class="sidebar">
+        <div class="sidebar-item {% if request.endpoint == 'rooms' %}active{% endif %}" onclick="window.location.href='/rooms'">Rooms</div>
+        <div class="sidebar-item {% if request.endpoint == 'view_patients' %}active{% endif %}" onclick="window.location.href='/patients'">Patients</div>
+        <div class="sidebar-item {% if request.endpoint == 'encounters' %}active{% endif %}" onclick="window.location.href='/encounters'">Encounters</div>
+        <div class="sidebar-item {% if request.endpoint == 'employees' %}active{% endif %}" onclick="window.location.href='/employees'">Employees</div>
+        <div class="sidebar-item {% if request.endpoint == 'medinv' %}active{% endif %}" onclick="window.location.href='/medinv'">Medinv</div>
+        <div class="sidebar-item {% if request.endpoint == 'transfers' %}active{% endif %}" onclick="window.location.href='/transfers'">Transfers</div>
+        
+        <!-- ⭐ Correct Billing item ⭐ -->
+        <div class="sidebar-item {% if request.endpoint in ['billing', 'billing_detail'] %}active{% endif %}"
+             onclick="window.location.href='/billing'">
+            Billing
+        </div>
+    </div>
 
-                <div
-                    class="sidebar-item {% if request.endpoint == 'rooms' %}active{% endif %}"
-                    onclick="window.location.href='/rooms'"
-                >
-                    Rooms
-                </div>
-                <div
-                    class="sidebar-item {% if request.endpoint == 'view_patients' %}active{% endif %}"
-                    onclick="window.location.href='/patients'"
-                >
-                    Patients
-                </div>
-                <div
-                    class="sidebar-item {% if request.endpoint == 'encounters' %}active{% endif %}"
-                    onclick="window.location.href='/encounters'"
-                >
-                    Encounters
-                </div>
-                <div
-                    class="sidebar-item {% if request.endpoint == 'employees' %}active{% endif %}"
-                    onclick="window.location.href='/employees'"
-                >
-                    Employees
-                </div>
-                <div
-                    class="sidebar-item {% if request.endpoint == 'medinv' %}active{% endif %}"
-                    onclick="window.location.href='/medinv'"
-                >
-                    Medinv
-                </div>
 
-                <div
-                    class="sidebar-item {% if request.endpoint == 'transfers' %}active{% endif %}"
-                    onclick="window.location.href='/transfers'"
-                >
-                    Transfers
-                </div>
-
+            <div class="content-area">
+                {% block content %}
+                {% endblock %}
             </div>
-
-            <!-- content area with two panes, this is only the base so it has the side bar and empty right area only basically -->
-            <!-- when you make a new page, you add the two panes on your own and append it, just look at paitents for eg. -->
-
-            <div class="content-area">{% block content %}{% endblock %}</div>
         </div>
 
         <script>
-            //this is javascript script
-            // autohide flash message after 5 seconds, make it fade smoothly out
             setTimeout(function () {
                 const flashMessages = document.querySelector(".flash-messages");
                 if (flashMessages) {
@@ -308,5 +276,3 @@
         </script>
     </body>
 </html>
-
-
