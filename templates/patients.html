@@ -1,7 +1,17 @@
+<<<<<<< HEAD
 {% extends 'base.html' %}
 {% block content %}
 
 <!-- LEFT WINDOW: patient list -->
+=======
+{% extends 'base.html' %} {% block content %}
+<<<<<<< HEAD
+
+<!-- LEFT WINDOW: patient list -->
+=======
+<!-- left window for patients list, i based a lot of this off of encounters so look at encounters for details-->
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 <div class="window">
     <div class="window-header">
         <h3>Patients</h3>
@@ -9,7 +19,16 @@
             <button onclick="window.location.href='/add-patient'">+</button>
         </div>
     </div>
+<<<<<<< HEAD
 
+=======
+<<<<<<< HEAD
+
+    <div class="window-content">
+        <!-- Search + sort row -->
+        <div class="filter-container">
+=======
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     <div class="window-content">
 
         <!-- Search + sort row -->
@@ -19,6 +38,7 @@
                 <option value="name">Sort by Name</option>
                 <option value="dob">Sort by Date of Birth</option>
             </select>
+<<<<<<< HEAD
 
             <input type="text"
                    id="searchInput"
@@ -56,17 +76,83 @@
                 <p style="text-align:center; color:#7f8c8d; margin-top:20px;">
                     No patients found
                 </p>
+=======
+>>>>>>> d4bcd42 (updated employee and billing ui)
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchPatients()"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
+        </div>
+
+        <div id="patientsList">
+            {% if patients %} {% for patient in patients %}
+            <div
+                class="list-item"
+                onclick="selectPatient('{{ patient.patientID }}')"
+                id="patient-{{ patient.patientID }}"
+            >
+                <div><strong>{{ patient.patientID }}</strong></div>
+<<<<<<< HEAD
+
+                <div class="list-item-text">
+                    {{ patient.firstName }} {% if patient.middleName %} {{
+                    patient.middleName[0] }}.{% endif %} {{ patient.lastName }}
+                </div>
+
+                <div class="list-item-text">
+                    {% if patient.phoneNumber %} ({{ '%010d' %
+                    patient.phoneNumber }}) {% else %} No phone {% endif %}
+=======
+                <div class="list-item-text">
+                    {{ patient.firstName }} {% if patient.middleName %}{{
+                    patient.middleName[0] }}. {% endif %} {{ patient.lastName }}
+                </div>
+                <div class="list-item-text">
+                    {% if patient.phoneNumber %}({{ '%010d' %
+                    patient.phoneNumber }}){% else %}No phone{% endif %}
+>>>>>>> d4bcd42 (updated employee and billing ui)
+                </div>
+            </div>
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No patients found
+            </p>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             {% endif %}
         </div>
 
     </div>
 </div>
 
+<<<<<<< HEAD
 <!-- RIGHT WINDOW: Patient details -->
 <div class="window">
     <div class="window-header">
         <h3>Patient Info</h3>
 
+=======
+<<<<<<< HEAD
+<!-- RIGHT WINDOW: Patient details -->
+<div class="window">
+    <div class="window-header">
+        <h3>Patient Info</h3>
+
+=======
+<!-- right window for patient details -->
+<div class="window">
+    <div class="window-header">
+        <h3>Patient Info</h3>
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
         <div class="window-controls">
             <button id="createEncounterBtn"
                     onclick="createEncounter()"
@@ -75,7 +161,14 @@
             </button>
         </div>
     </div>
+<<<<<<< HEAD
 
+=======
+<<<<<<< HEAD
+
+=======
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     <div class="window-content" id="patientInfo">
         <p style="text-align:center; color:#7f8c8d; margin-top:50px;">
             Select a patient to view details
@@ -83,6 +176,7 @@
     </div>
 </div>
 
+<<<<<<< HEAD
 <!-- EMERGENCY CONTACT FORM POPUP -->
 <div class="form-popup" id="econtactForm">
     <form method="POST" action="/add-emergency-contact" class="form-container">
@@ -94,6 +188,19 @@
 
         <label>Contact Phone Number *</label>
         <input type="number" name="contactPhoneNumber" required min="0">
+=======
+<<<<<<< HEAD
+<!-- EMERGENCY CONTACT FORM POPUP -->
+<div class="form-popup" id="econtactForm">
+    <form method="POST" action="/add-emergency-contact" class="form-container">
+        <input type="hidden" name="patientID" id="formPatientID" value="" />
+
+        <label>Contact Name</label>
+        <input type="text" name="contactName" maxlength="100" />
+
+        <label>Contact Phone Number *</label>
+        <input type="number" name="contactPhoneNumber" required min="0" />
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 
         <div class="window-controls">
             <button type="submit" style="background:#e67e22;">Submit</button>
@@ -106,6 +213,7 @@
 <!-- INSURANCE FORM POPUP -->
 <div class="form-popup" id="insuranceForm">
     <form method="POST" action="/add-insurance" class="form-container">
+<<<<<<< HEAD
 
         <label>Patient ID</label>
         <input type="text" name="patientID" id="insurancePatientID" readonly>
@@ -165,6 +273,105 @@ function displayPatientInfo(patient) {
     document.getElementById("insurancePatientID").value = patient.patientID;
 
     infoDiv.innerHTML = `
+=======
+        <label>Patient ID</label>
+        <input type="text" name="patientID" id="insurancePatientID" readonly />
+
+        <label>Company name *</label>
+        <input type="text" name="companyName" required maxlength="50" />
+
+        <label>Policy number *</label>
+        <input
+            type="text"
+            name="policyNumber"
+            required
+            pattern="[0-9]{11}"
+            title="Field must be 11 digits long"
+        />
+
+        <label>Member name *</label>
+        <input type="text" name="memberName" required maxlength="50" />
+
+        <label>Member ID *</label>
+        <input
+            type="text"
+            name="memberID"
+            required
+            pattern="[0-9]{10}"
+            title="Field must be 10 digits long"
+        />
+
+        <div class="window-controls">
+            <button type="submit" style="background: #e67e22">Submit</button>
+            <button onclick="closeInsuranceForm()">Close</button>
+        </div>
+    </form>
+</div>
+
+=======
+>>>>>>> d4bcd42 (updated employee and billing ui)
+<script>
+    let selectedPatientId = null;
+
+    function selectPatient(patientId) {
+<<<<<<< HEAD
+        if (selectedPatientId) {
+            const prev = document.getElementById(
+                "patient-" + selectedPatientId,
+            );
+            if (prev) prev.classList.remove("selected");
+        }
+
+=======
+        // remove previous selection
+        if (selectedPatientId) {
+            const prevSelected = document.getElementById(
+                "patient-" + selectedPatientId,
+            );
+            if (prevSelected) prevSelected.classList.remove("selected");
+        }
+
+        // highlight selection in orange
+>>>>>>> d4bcd42 (updated employee and billing ui)
+        const selected = document.getElementById("patient-" + patientId);
+        if (selected) selected.classList.add("selected");
+        selectedPatientId = patientId;
+
+<<<<<<< HEAD
+        document.getElementById("createEncounterBtn").style.display = "block";
+
+        fetch("/patient-details/" + patientId)
+            .then((res) => res.json())
+            .then((data) => displayPatientInfo(data))
+            .catch((err) => {
+                document.getElementById("patientInfo").innerHTML =
+                    '<p style="color:#e74c3c;">Error loading patient details</p>';
+=======
+        // show create encounter button in top right corner
+        document.getElementById("createEncounterBtn").style.display = "block";
+
+        // load patient details
+        fetch("/patient-details/" + patientId)
+            .then((response) => response.json())
+            .then((data) => {
+                displayPatientInfo(data); //display using the function below
+            })
+            .catch((error) => {
+                //error otheroise
+                document.getElementById("patientInfo").innerHTML =
+                    '<p style="color: #e74c3c;">Error loading patient details</p>';
+>>>>>>> d4bcd42 (updated employee and billing ui)
+            });
+    }
+
+    function displayPatientInfo(patient) {
+        const infoDiv = document.getElementById("patientInfo");
+<<<<<<< HEAD
+
+        document.getElementById("insurancePatientID").value = patient.patientID;
+
+        infoDiv.innerHTML = `
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
         <h2 style="margin-bottom:20px; color:#2c3e50;">Patient Details</h2>
 
         <table style="width:100%; border-collapse:collapse;">
@@ -181,32 +388,73 @@ function displayPatientInfo(patient) {
         <!-- Emergency Contacts -->
         <h3 style="margin-top:30px; color:#2c3e50;">
             Emergency Contacts
+<<<<<<< HEAD
             <button onclick="openForm()" class="list-button">Add Contact</button>
+=======
+            <button style="                background-color: #7f8c8d;
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+" onclick="openForm()" class="list-button">Add Contact</button>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
         </h3>
 
         <div>
             ${
                 patient.emergencyContacts?.length
+<<<<<<< HEAD
                 ? patient.emergencyContacts.map(c => `
+=======
+                    ? patient.emergencyContacts
+                          .map(
+                              (c) => `
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
                     <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
                         <strong>${c.contactName}</strong><br>
                         <span style="color:#666;">Phone: ${c.contactPhoneNo || "N/A"}</span>
                     </div>
+<<<<<<< HEAD
                 `).join("")
                 : '<p style="color:#7f8c8d;">No emergency contacts on file</p>'
+=======
+                `,
+                          )
+                          .join("")
+                    : '<p style="color:#7f8c8d;">No emergency contacts on file</p>'
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             }
         </div>
 
         <!-- Insurance -->
         <h3 style="margin-top:30px; color:#2c3e50;">
             Insurances
+<<<<<<< HEAD
             <button onclick="openInsuranceForm()" class="list-button">Add Insurance</button>
+=======
+            <button style="                background-color: #7f8c8d;
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+" onclick="openInsuranceForm()" class="list-button">Add Insurance</button>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
         </h3>
 
         <div>
             ${
                 patient.insurances?.length
+<<<<<<< HEAD
                 ? patient.insurances.map(i => `
+=======
+                    ? patient.insurances
+                          .map(
+                              (i) => `
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
                     <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
                         <strong>${i.companyName}</strong><br>
                         <span style="color:#666;">Policy Number: ${i.policyNumber}</span><br>
@@ -214,6 +462,7 @@ function displayPatientInfo(patient) {
                         <span style="color:#666;">Membership ID: ${i.memberID || "N/A"}</span><br>
                         <span style="color:#666;">Coverage Available: ${i.coverageAvailable || "0"}</span>
                     </div>
+<<<<<<< HEAD
                 `).join("")
                 : '<p style="color:#7f8c8d;">No insurances on file</p>'
             }
@@ -264,4 +513,160 @@ function closeInsuranceForm() {
 }
 </script>
 
+=======
+                `,
+                          )
+                          .join("")
+                    : '<p style="color:#7f8c8d;">No insurances on file</p>'
+            }
+        </div>
+    `;
+    }
+
+    function createEncounter() {
+        if (selectedPatientId) {
+            window.location.href =
+                "/add-encounters?patientId=" + selectedPatientId;
+=======
+        infoDiv.innerHTML = `
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">Patient Details</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; width: 40%;">Patient ID:</td>
+                    <td style="padding: 10px;">${patient.patientID}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Full Name:</td>
+                    <td style="padding: 10px;">${patient.firstName} ${patient.middleName || ""} ${patient.lastName}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Date of Birth:</td>
+                    <td style="padding: 10px;">${patient.dob}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Sex:</td>
+                    <td style="padding: 10px;">${patient.sex}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Address:</td>
+                    <td style="padding: 10px;">${patient.address || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Phone Number:</td>
+                    <td style="padding: 10px;">${patient.phoneNumber || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold;">Health Care No:</td>
+                    <td style="padding: 10px;">${patient.healthCareNo || "N/A"}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ecf0f1;">
+                    <td style="padding: 10px; font-weight: bold; vertical-align: top;">Medical History:</td>
+                    <td style="padding: 10px;">${patient.medHistory || "None recorded"}</td>
+                </tr>
+            </table>
+
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #2c3e50;">Emergency Contacts</h3>
+            <div id="emergencyContacts">
+                ${
+                    patient.emergencyContacts &&
+                    patient.emergencyContacts.length > 0
+                        ? patient.emergencyContacts
+                              .map(
+                                  (contact) => `
+                        <div style="padding: 10px; background: #f8f9fa; margin-bottom: 10px; border-radius: 3px;">
+                            <strong>${contact.contactName}</strong><br>
+                            <span style="color: #666;">Phone: ${contact.contactPhoneNo || "N/A"}</span>
+                        </div>
+                    `,
+                              )
+                              .join("")
+                        : '<p style="color: #7f8c8d;">No emergency contacts on file</p>'
+                }
+            </div>
+        `;
+    }
+
+    function createEncounter() {
+        //switches page to the create encounter page, and also passes the patient id to that page
+        if (selectedPatientId) {
+            window.location.href =
+                "/add-encounter?patientId=" + selectedPatientId;
+>>>>>>> d4bcd42 (updated employee and billing ui)
+        }
+    }
+
+    function searchPatients() {
+<<<<<<< HEAD
+        const search = document
+=======
+        //search pateitns
+        const searchValue = document
+>>>>>>> d4bcd42 (updated employee and billing ui)
+            .getElementById("searchInput")
+            .value.toLowerCase();
+        const items = document.querySelectorAll(".list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+<<<<<<< HEAD
+            item.style.display = text.includes(search) ? "block" : "none";
+=======
+            if (text.includes(searchValue)) {
+                item.style.display = "block";
+            } else {
+                item.style.display = "none";
+            }
+>>>>>>> d4bcd42 (updated employee and billing ui)
+        });
+    }
+
+    function sortPatients() {
+<<<<<<< HEAD
+        const list = document.getElementById("patientsList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) =>
+            a.textContent
+                .toLowerCase()
+                .localeCompare(b.textContent.toLowerCase()),
+        );
+
+        items.forEach((item) => list.appendChild(item));
+    }
+
+    function openForm() {
+        document.getElementById("formPatientID").value = selectedPatientId;
+        document.getElementById("econtactForm").style.display = "flex";
+    }
+
+    function closeForm() {
+        document.getElementById("econtactForm").style.display = "none";
+    }
+
+    function openInsuranceForm() {
+        document.getElementById("insuranceForm").style.display = "flex";
+    }
+
+    function closeInsuranceForm() {
+        document.getElementById("insuranceForm").style.display = "none";
+    }
+</script>
+
+=======
+        //this is the select to sort by option but doesnt work yet
+        const sortValue = document.getElementById("sortSelect").value;
+        const list = document.getElementById("patientsList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) => {
+            const textA = a.textContent.toLowerCase();
+            const textB = b.textContent.toLowerCase();
+            return textA.localeCompare(textB);
+        });
+
+        items.forEach((item) => list.appendChild(item));
+    }
+</script>
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 {% endblock %}

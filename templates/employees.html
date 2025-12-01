@@ -95,10 +95,18 @@
     <form method="POST" action="" class="form-container" id="editFormElement">
         <h3>Edit Employee</h3>
 
+<<<<<<< HEAD
         <input type="hidden" name="employeeID" id="editEmployeeID">
 
         <label>Employee ID</label>
         <input type="number" name="employeeID" id="editEmployeeID" required>
+=======
+        <!-- Hidden primary key -->
+            <input type="hidden" name="employeeID" id="editEmployeeIDHidden">
+
+            <label>Employee ID</label>
+            <input type="number" name="employeeID" id="editEmployeeID" required>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 
         <label>First Name</label>
         <input type="text" name="firstName" id="editFirstName" required>
@@ -129,6 +137,24 @@
     </form>
 </div>
 
+<<<<<<< HEAD
+=======
+
+<form id="deleteForm" method="POST" style="display:none;"></form>
+
+<div id="deletePopup" class="form-popup" style="display:none;">
+    <div class="form-container">
+        <h3>Confirm Delete</h3>
+        <p id="deleteMessage">Loading...</p>
+
+        <div class="window-controls">
+            <button onclick="closeDeletePopup()">Cancel</button>
+            <button id="confirmDeleteBtn" style="background:#e74c3c">Delete Anyway</button>
+        </div>
+    </div>
+</div>
+
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 <script>
 let selectedEmployee = null;
 
@@ -163,10 +189,49 @@ function displayEmployee(emp) {
 }
 
 function deleteEmployee(id) {
+<<<<<<< HEAD
     if (!confirm("Delete this employee?")) return;
     window.location.href = "/employees/delete/" + id;
 }
 
+=======
+    // fetch all references
+    fetch("/employees/delete-info/" + id)
+        .then(r => r.json())
+        .then(refs => {
+            let message = `Employee <b>${id}</b> is referenced in:<br><br>`;
+
+            for (const key in refs) {
+                if (refs[key] > 0) {
+                    message += `• <b>${refs[key]}</b> record(s) in <b>${key}</b><br>`;
+                }
+            }
+
+            if (message === `Employee <b>${id}</b> is referenced in:<br><br>`) {
+                message = `Employee <b>${id}</b> has no references.<br><br>Safe to delete.`;
+            } else {
+                message += `<br><b>Deleting this employee will also delete all these related records.</b>`;
+            }
+
+            document.getElementById("deleteMessage").innerHTML = message;
+
+            // set delete button target
+            document.getElementById("confirmDeleteBtn").onclick = () => {
+                const form = document.getElementById("deleteForm");
+                form.action = "/employees/delete/" + id;
+                form.submit();
+            };
+
+            document.getElementById("deletePopup").style.display = "flex";
+        });
+}
+
+function closeDeletePopup() {
+    document.getElementById("deletePopup").style.display = "none";
+}
+
+
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 function openAddForm() {
     document.getElementById("addForm").style.display = "flex";
 }
@@ -181,6 +246,10 @@ function openEditForm(id) {
     fetch("/employee-details/" + id)
         .then(r => r.json())
         .then(emp => {
+<<<<<<< HEAD
+=======
+            document.getElementById("editEmployeeIDHidden").value = emp.employeeID;
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             document.getElementById("editEmployeeID").value = emp.employeeID;
             document.getElementById("editFirstName").value = emp.firstName;
             document.getElementById("editMiddleName").value = emp.middleName || "";

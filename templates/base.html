@@ -3,7 +3,6 @@
     <head>
         <title>ER Database App</title>
         <style>
-            /*this is the css, or what styling/colour stuff and how it looks*/
             * {
                 margin: 0;
                 padding: 0;
@@ -11,207 +10,26 @@
             }
             body {
                 font-family: Arial, sans-serif;
-                height: 100vh;
-                overflow: hidden; /*make it so that it takes up whole screen and prevent scrolling*/
             }
-
-            .main-container {
-                /*containter hold sidebar and content side by side*/
-                display: flex;
-                height: 100vh;
-            }
-
-            /* sidebar styles */
-            .sidebar {
-                width: 200px;
-                background-color: #2c3e50;
-                color: white;
-                display: flex;
-                flex-direction: column;
-            }
-
-            .sidebar-item {
-                padding: 15px 20px;
-                cursor: pointer;
-                transition: background-color 0.3s;
-                border-left: 3px solid transparent;
-            }
-
-            .sidebar-item:hover {
-                /*darkens on hover*/
-                background-color: #34495e;
-            }
-
-            .sidebar-item.active {
-                /*turns orange when is selected*/
-                background-color: #e67e22;
-                border-left: 3px solid #d35400;
-            }
-
-            /* big content area that includes the two panels */
-            .content-area {
-                flex: 1;
-                display: flex;
-                gap: 10px;
-                padding: 10px;
-                background-color: #ecf0f1;
-            }
-
-            /* each window takes half the space */
-            .window {
-                flex: 1;
-                background-color: white;
-                border-radius: 5px;
-                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-                display: flex;
-                flex-direction: column;
-                overflow: hidden;
-            }
-
-            .window-header {
-                /*grey bar at the top*/
-                background-color: #bdc3c7;
-                padding: 10px 15px;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                border-bottom: 1px solid #95a5a6;
-            }
-
-            .window-header h3 {
-                font-size: 14px;
-                font-weight: normal;
-            }
-
-            .window-controls {
-                /*controls like the + button goes in top right of window header*/
-                display: flex;
-                gap: 5px;
-            }
-
-            .window-controls button {
-                background-color: #7f8c8d;
-                border: none;
-                color: white;
-                padding: 5px 10px;
-                border-radius: 3px;
-                cursor: pointer;
-                font-size: 12px;
-            }
-
-            .window-controls button:hover {
-                background-color: #5d6d7e;
-            }
-
-            .window-content {
-                /*window content is the main scollable area in each window*/
-                flex: 1;
+            nav {
+                background-color: #333;
                 padding: 15px;
-                overflow-y: auto;
+                margin-bottom: 20px;
             }
-
-            /* filter dropdown @top of left window*/
-            .filter-container {
-                margin-bottom: 15px;
-            }
-
-            .filter-container select {
-                padding: 8px;
-                border: 1px solid #bdc3c7;
-                border-radius: 3px;
-                width: 150px;
-            }
-
-            /* list items */
-            .list-item {
-                padding: 12px;
-                border-bottom: 1px solid #ecf0f1;
-                cursor: pointer;
-                transition: background-color 0.2s;
-            }
-
-            .list-item:hover {
-                background-color: #f8f9fa;
-            }
-
-            .list-item.selected {
-                background-color: #e67e22;
+            nav a {
                 color: white;
-            }
-
-            .list-item-text {
-                /*secondary text under the item that is small and grey*/
-                font-size: 13px;
-                color: #555;
-            }
-
-            .list-item.selected .list-item-text {
-                /*item needs to turn white when selected so you can see tetxt*/
-                color: white;
-            }
-
-            .list-button {
-                gap: 5px;
-                float: right;
-                transform: translateY(-20%);
-            }
-
-            .list-button button {
-                background-color: #7f8c8d;
-                border: none;
-                color: white;
-                padding: 5px 10px;
-                border-radius: 3px;
-                cursor: pointer;
-                font-size: 12px;
-            }
-
-            /* flash messages appear in top right corner*/
-            .flash-messages {
-                position: fixed;
-                top: 20px;
-                right: 20px;
-                z-index: 1000;
-                max-width: 400px;
-            }
-
-            .alert {
-                /*allert box*/
-                padding: 12px 20px;
-                margin-bottom: 10px;
+                text-decoration: none;
+                margin-right: 20px;
+                padding: 8px 12px;
                 border-radius: 4px;
-                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+                transition: background-color 0.3s;
             }
-
-            .alert-success {
-                /*success alert is green*/
-                background-color: #27ae60;
-                color: white;
+            nav a:hover {
+                background-color: #555;
             }
-
-            .alert-danger {
-                /*red alert*/
-                background-color: #e74c3c;
-                color: white;
-            }
-
-            /* popup form that is hidden by default */
-            .form-popup {
-                display: none;
-                position: fixed;
-                inset: 0;
-                background-color: rgba(0, 0, 0, 0.4);
-                justify-content: center;
-                align-items: center;
-                z-index: 2000;
-            }
-
-            /* styles for the form container within the popup */
-            .form-container {
-                background-color: white;
-                width: 80%;
-                max-width: 500px;
+            .container {
                 padding: 20px;
+<<<<<<< HEAD
                 border-radius: 8px;
                 border: 1px solid #bdc3c7;
                 box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
@@ -227,10 +45,15 @@
                 border: 1px solid #bdc3c7;
                 border-radius: 5px;
                 font-size: 14px;
+=======
+                max-width: 1200px;
+                margin: 0 auto;
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             }
         </style>
     </head>
     <body>
+<<<<<<< HEAD
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
             <div class="flash-messages">
@@ -274,5 +97,14 @@
                 }
             }, 5000);
         </script>
+=======
+        <nav>
+            <a href="/">test flask/home</a>
+            <a href="/test-db">test db</a>
+            <a href="/patients">view patients</a>
+            <a href="/add-patient">add patient</a>
+        </nav>
+        <div class="container">{% block content %}{% endblock %}</div>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     </body>
 </html>

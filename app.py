@@ -6,6 +6,8 @@ import os
 from dotenv import load_dotenv
 import uuid
 from datetime import datetime
+from er_autofill import HOSPITAL_NAMES
+
 
 from sqlalchemy.orm.scoping import QueryPropertyDescriptor
 from sqlalchemy.sql import Nullable
@@ -17,6 +19,10 @@ load_dotenv()
 app = Flask(__name__)
 
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 # sqlalchemy config using our env variables
 db_user = os.getenv('MYSQL_USER', 'root')
 db_password = os.getenv('MYSQL_PASSWORD')
@@ -46,7 +52,7 @@ class Patient(db.Model):
     middleName = Column(String(50))
     lastName = Column(String(50), nullable=False)
     address = Column(String(200), nullable=False)
-    phoneNumber = Column(Integer)
+    phoneNumber = Column(BigInteger)
     medHistory = Column(Text)
     healthCareNo = Column(Integer)
     sex = Column(Enum('male', 'female', 'intersex', 'other'), nullable=False)
@@ -66,10 +72,10 @@ class Insurance(db.Model):
     __tablename__ = 'insurance'
 
     # Insurance is a weak entity of patient entity
-    # Composite PK using patientID (FK from patient entity) and policy number 
+    # Composite PK using patientID (FK from patient entity) and policy number
     #   - A patient may have multiple insurances, given they provide multiple policy numbers.
     patientID = db.Column(db.String(11), db.ForeignKey("patient.patientID"), primary_key = True, nullable = False)
-    policyNumber = db.Column(db.Integer, primary_key = True) 
+    policyNumber = db.Column(db.Integer, primary_key = True)
     memberID = db.Column(db.Integer, nullable = False)
     memberName = db.Column(db.String(50), nullable = False)
     companyName = db.Column(db.String(50), nullable = False)
@@ -97,6 +103,17 @@ class MedInv(db.Model):
     cost = Column(db.Numeric(10,2), default=0) #decimal 10 digits, 2 after decimal point
     expiry = Column(Date)
     amount = Column(Integer, default=0)
+
+
+class Room(db.Model):
+    __tablename__ = 'room'
+
+    roomNumber = db.Column(db.Integer, primary_key = True)
+    floor = db.Column(db.Enum('1', '2', '3'), nullable = False)
+    triageZone = db.Column(db.Enum('1', '2', '3', '4', '5'))
+    roomStatus = db.Column(db.Enum('occupied', 'available'), nullable = False)
+    encounterID = db.Column(db.String(10), ForeignKey("encounter.encounterID") )
+    patientID = db.Column(db.String(11), ForeignKey("patient.patientID"))
 
 #define med disp
 class MedDisp(db.Model):
@@ -128,19 +145,13 @@ class Ambulance(db.Model):
 
     # DB: unitCode is INT(4) – using Integer is fine
     unitCode = db.Column(db.Integer, nullable=False)
-    
+
 
 # define the ERHandoff model
 class ERHandoff(db.Model):
     __tablename__ = 'ERHandoff'
 
     handoffID = db.Column('handOffID', db.Integer, primary_key=True, autoincrement=True)
-
-    # encounterID = db.Column(
-    #     db.String(10),
-    #     db.ForeignKey('encounter.encounterID'),
-    #     nullable=False
-    # )
 
     licenseNo = db.Column(db.String(8), primary_key=True, nullable=False)
     handoffTime = db.Column('handOffTime', db.DateTime)
@@ -149,7 +160,6 @@ class ERHandoff(db.Model):
     patientID = db.Column(db.String(11))
     encounterID = db.Column(db.String(10))
 
-    # encounter = db.relationship('Encounter', backref='erhandoffs')
 
 
 class PrescribedByDoc(db.Model):
@@ -375,6 +385,111 @@ def edit_billing(invoice_id):
 
     return render_template("edit_billing.html", invoice=invoice)
 
+<<<<<<< HEAD
+=======
+
+# define employee model
+class Employee(db.Model):
+    __tablename__ = 'employee'
+
+    employeeID = db.Column(db.Integer, primary_key=True)
+    pagerNumber = db.Column(db.Integer)
+    firstName = db.Column(db.String(50), nullable=False)
+    middleName = db.Column(db.String(50))
+    lastName = db.Column(db.String(50), nullable=False)
+    licenseNumber = db.Column(db.String(6), nullable=False)
+    isDoctor = db.Column(db.Boolean, default=False)
+    isNurse = db.Column(db.Boolean, default=False)
+
+    def full_name(self):
+        if self.middleName:
+            return f"{self.firstName} {self.middleName} {self.lastName}"
+        return f"{self.firstName} {self.lastName}"
+
+# define billing invoice model
+class BillingInvoice(db.Model):
+    __tablename__ = 'billingInvoice'
+
+    invoiceID = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    encounterID = db.Column(db.String(10), nullable=False)
+    patientID = db.Column(db.String(11), nullable=False)
+    policyNumber = db.Column(db.Integer, nullable=False)
+    invoiceDate = db.Column(db.Date, nullable=False)
+    subTotal = db.Column(db.Numeric(10,2), default=0)
+    billingStatus = db.Column(db.Enum('final', 'draft', 'paid'), default='draft')
+
+# ---------------- EMPLOYEE ROUTES -----------------
+
+@app.route('/employees')
+def employees():
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    return render_template("employees.html", employees=all_emps, employee=None)
+
+@app.route('/employees/<int:emp_id>')
+def employee_detail(emp_id):
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    emp = Employee.query.get(emp_id)
+    return render_template("employees.html", employees=all_emps, employee=emp)
+
+@app.route('/employees/add', methods=['GET', 'POST'])
+def add_employee():
+    if request.method == "POST":
+        try:
+            emp = Employee(
+                pagerNumber=request.form['pagerNumber'],
+                firstName=request.form['firstName'],
+                middleName=request.form.get('middleName'),
+                lastName=request.form['lastName'],
+                licenseNumber=request.form['licenseNumber'],
+                isDoctor=1 if request.form.get("role") == "Doctor" else 0,
+                isNurse=1 if request.form.get("role") == "Nurse" else 0
+            )
+            db.session.add(emp)
+            db.session.commit()
+            return redirect("/employees")
+        except Exception as e:
+            db.session.rollback()
+            flash(str(e), "danger")
+    return render_template("add_employee.html")
+
+
+
+# ---------------- BILLING ROUTES -----------------
+
+@app.route('/billing')
+def billing():
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    return render_template("billing_invoice.html", invoices=invoices, invoice=None)
+
+@app.route('/billing/<int:invoice_id>')
+def billing_detail(invoice_id):
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    invoice = BillingInvoice.query.get(invoice_id)
+    return render_template("billing_invoice.html", invoices=invoices, invoice=invoice)
+
+@app.route('/billing/create', methods=['GET', 'POST'])
+def create_invoice():
+    if request.method == "POST":
+        try:
+            new_inv = BillingInvoice(
+                encounterID=request.form['encounterID'],
+                patientID=request.form['patientID'],
+                policyNumber=request.form['policyNumber'],
+                invoiceDate=datetime.today(),
+                subTotal=request.form['subTotal'],
+                billingStatus='draft'
+            )
+            db.session.add(new_inv)
+            db.session.commit()
+            return redirect("/billing")
+        except Exception as e:
+            db.session.rollback()
+            flash(str(e), "danger")
+
+    patients = Patient.query.all()
+    return render_template("billing_invoice.html", invoices=[], invoice=None, patients=patients)
+
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 
 # generate unique patient id using uuid
 def generate_patient_id():
@@ -389,9 +504,21 @@ def generate_encounter_id():
 #home page redirects to encounters
 @app.route('/')
 def index():
-    return redirect(url_for('encounters'))
+    return render_template("home.html")
 
-#patient list page, gets all patients and shows in left window
+# test database connection
+@app.route('/test-db')
+def test_db():
+    try:
+        # test connection by running a simple query
+        result = db.session.execute(text("SELECT DATABASE()"))
+        db_name = result.scalar()
+        # display on page
+        content = f"<h1>database connection test</h1><p>connected to: <strong>{db_name}</strong></p>"
+    except Exception as e:
+        content = f"<h1>Connection Failed</h1><p>Error: {str(e)}</p>"
+    return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
+
 @app.route('/patients')
 def view_patients():
     try:
@@ -435,7 +562,7 @@ def patient_details(patient_id):
                 'insurances': [{
                     'patientID' : insurance.patientID,
                     'policyNumber' : insurance.policyNumber,
-                    'memberID' : insurance.memberID, 
+                    'memberID' : insurance.memberID,
                     'memberName' : insurance.memberName,
                     'companyName' : insurance.companyName,
                     'coverageAvailable' : insurance.coverageAvailable if insurance.coverageAvailable else None
@@ -593,7 +720,10 @@ def add_transfer():
             # allow user to override time; if empty, use now
             handoff_time_str = request.form.get('handoffTime')
             if handoff_time_str:
-                handoff_time = datetime.strptime(handoff_time_str, '%Y-%m-%dT%H:%M')
+                handoff_time = datetime.strptime(
+                    handoff_time_str,
+                    '%Y-%m-%dT%H:%M'
+                )
             else:
                 handoff_time = datetime.now()
 
@@ -601,7 +731,25 @@ def add_transfer():
             if not (patient_id and paramedic_name and license_no and unit_code):
                 flash('Please select a patient and fill all ambulance fields.', 'danger')
                 patients = Patient.query.order_by(Patient.patientID).all()
-                return render_template('add_transfer.html', patients=patients)
+                return render_template(
+                    'add_transfer.html',
+                    patients=patients,
+                    hospital_names=HOSPITAL_NAMES
+                )
+
+            # if it's an ER handoff, make sure hospital name is provided
+            if is_er_handoff and not hospital_name:
+                flash('Please enter a receiving hospital name for an ER handoff.', 'danger')
+                patients = Patient.query.order_by(Patient.patientID).all()
+                return render_template(
+                    'add_transfer.html',
+                    patients=patients,
+                    hospital_names=HOSPITAL_NAMES
+                )
+
+            # fallback so hospitalName is never NULL (DB has NOT NULL)
+            if not hospital_name:
+                hospital_name = "N/A"
 
             # 1) create a NEW encounter for this transfer
             new_encounter = Encounter(
@@ -609,7 +757,7 @@ def add_transfer():
                 patientID=patient_id,
                 triageLevel='5',              # default triage level for transfers
                 checkInTime=handoff_time,     # use transfer time as check-in
-                encounterStatus='waiting',    # or another default if you prefer
+                encounterStatus='waiting',    # default status
                 arrivalMode='transfer'        # mark this as created from a transfer
             )
             db.session.add(new_encounter)
@@ -627,32 +775,38 @@ def add_transfer():
                 )
                 db.session.add(ambulance)
 
-            # 3) always create an ERHandoff row to represent this transfer
+            # 3) create an ERHandoff row
             new_handoff = ERHandoff(
-                # encounterID=new_encounter.encounterID,
                 licenseNo=license_no,
-                paramedicName=paramedic_name,  # 🔹 add this
-                hospitalName=hospital_name if is_er_handoff else None,
+                hospitalName=hospital_name,
                 handoffTime=handoff_time,
-                notes=notes if is_er_handoff else None
+                notes=notes if is_er_handoff else None,
+                patientID=patient_id,
+                encounterID=new_encounter.encounterID
             )
-
             db.session.add(new_handoff)
 
             db.session.commit()
             flash('Transfer saved successfully.', 'success')
-            # after save, go back to Transfers page
             return redirect(url_for('transfers'))
 
         except Exception as e:
             db.session.rollback()
             flash(f'Error saving transfer: {str(e)}', 'danger')
             patients = Patient.query.order_by(Patient.patientID).all()
-            return render_template('add_transfer.html', patients=patients)
+            return render_template(
+                'add_transfer.html',
+                patients=patients,
+                hospital_names=HOSPITAL_NAMES
+            )
 
     # GET: we only need patients for the popup
     patients = Patient.query.order_by(Patient.patientID).all()
-    return render_template('add_transfer.html', patients=patients)
+    return render_template(
+        'add_transfer.html',
+        patients=patients,
+        hospital_names=HOSPITAL_NAMES
+    )
 
 #place holder
 @app.route('/add-encounters', methods=['GET', 'POST'])
@@ -700,12 +854,15 @@ def add_encounters():
                            page_name='Add Encounter',
                            patients=patients)
 
+<<<<<<< HEAD
 # more placeholders
 @app.route('/rooms')
 def rooms():
     return render_template('placeholder.html', page_name='Rooms')
 
 
+=======
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 @app.route('/medinv')
 def medinv():
     try:
@@ -944,6 +1101,136 @@ def add_insurance():
         db.session.rollback()
         flash(f"Error adding insurance: {str(e)}", "danger")
         return redirect(url_for('view_patients'))
+
+
+# FUNCTIONS FOR ROOM
+
+# Render rooms page
+@app.route('/rooms')
+def view_rooms():
+    return render_template('room_templates/view_rooms.html')
+
+# Render floor on rooms page
+@app.route("/floor/<int:floor>")
+def view_floor(floor):
+    return render_template(f"room_templates/floor_{floor}.html")
+
+# Get all the rooms on a floor, given the floor number
+@app.route('/rooms-on-floor/<int:floor>')
+def get_floor_rooms(floor):
+    try:
+        # Query the database for the rooms on the current floor being viewed, get tuples (roomNumber, roomStatus)
+        rooms_tuples = db.session.query(Room.roomNumber, Room.roomStatus).filter_by(floor=floor).all()
+
+        # Turn the list of room tuples into a dictionary where roomNumber:roomStatus
+        rooms_dictionary = dict()
+        for room in rooms_tuples :
+            roomNumber, roomStatus = room
+            rooms_dictionary[roomNumber] = roomStatus
+
+        return jsonify(rooms_dictionary)
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# Get the details of a specific room, given the room number
+@app.route('/room-details/<room_number>')
+def room_details(room_number):
+    try:
+        # Query the database for the specific room
+        room = Room.query.get(int(room_number))
+        if room:
+            # Return everything as json so javascript can display
+            return jsonify({
+                'roomNumber': room.roomNumber,
+                'floor': room.floor,
+                'triageZone': room.triageZone,
+                'roomStatus': room.roomStatus,
+                'patientID': room.patientID if room.patientID else None,
+                'encounterID': room.encounterID if room.encounterID else None,
+            })
+
+        else:
+            return jsonify({'error': 'Room not found'}), 404
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# Get all patients that are room candidates
+@app.route("/room-candidates")
+def get_room_candidates():
+    try:
+        # Query the database for the patients that are in rooms.
+        room_patients_tuples = db.session.query(Room.patientID).filter(Room.patientID.isnot(None)).all()
+
+        # Turn the list of tuples into a list of patientIDs
+        room_patients = []
+        for (patientID, ) in room_patients_tuples:
+            room_patients.append(patientID)
+
+        #
+        if room_patients != []:
+            encounters = db.session.query(Encounter.patientID).filter(~Encounter.patientID.in_(room_patients), Encounter.encounterStatus!='discharge').all()
+            patient_ids = [pid for (pid,) in encounters]
+
+        patients = Patient.query.filter(Patient.patientID.in_(patient_ids)).all()
+
+        return jsonify([
+            {"patientID": p.patientID, "firstName": p.firstName,
+            "lastName": p.lastName, "middleName": p.middleName or ""}
+            for p in patients
+        ])
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/update-room', methods=['POST'])
+def update_room():
+    try:
+        room_number = int(request.form.get('roomNumberInput'))
+        patient_ID = request.form.get('patientID')
+
+        room = Room.query.get(room_number)
+        if not room:
+            flash("Room not found", "danger")
+            return redirect(url_for('view_rooms'))
+
+        # Current patient in room
+        current_patient = room.patientID
+
+        if current_patient != patient_ID:
+            if not patient_ID:
+                # Remove patient
+                room.patientID = None
+                room.encounterID = None
+                room.roomStatus = "available"
+            else:
+                # Find active encounter
+                encounter = Encounter.query.filter(
+                    Encounter.patientID == patient_ID,
+                    Encounter.encounterStatus != 'discharge'
+                ).first()
+
+                if not encounter:
+                    flash(f"No active encounter found for patient {patient_ID}", "danger")
+                    return redirect(url_for('view_rooms'))
+
+                room.patientID = patient_ID
+                room.encounterID = encounter.encounterID
+                room.roomStatus = "occupied"
+
+            db.session.commit()
+            flash("Room updated successfully", "success")
+        else:
+            flash("No changes made to the room", "info")
+
+        return redirect(url_for('view_rooms'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error updating room: {str(e)}", "danger")
+        return redirect(url_for('view_rooms'))
+
 
 if __name__ == '__main__':
     app.run(debug=True)

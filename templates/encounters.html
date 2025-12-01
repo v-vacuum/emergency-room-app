@@ -1,17 +1,40 @@
+<<<<<<< HEAD
 {% extends 'base.html' %}
 
+=======
+<<<<<<< HEAD
+{% extends 'base.html' %}
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 {% block content %}
 <!-- LEFT WINDOW : list of encounters -->
+=======
+{% extends 'base.html' %} {% block content %}
+<!-- left window : hold the list of encounters (is handed off sorted by time descending fyi) -->
+>>>>>>> d4bcd42 (updated employee and billing ui)
 <div class="window">
     <div class="window-header">
         <h3>Encounters</h3>
         <div class="window-controls">
+<<<<<<< HEAD
+            <button onclick="window.location.href='{{ url_for('add_encounters') }}'">+</button>
+=======
+<<<<<<< HEAD
             <button onclick="window.location.href='{{ url_for('add_encounters') }}'">+</button>
         </div>
     </div>
 
     <div class="window-content">
-        <!-- drop down to filter encounters by status -->
+        <!-- filters: status + sort + search (like patients) -->
+=======
+            <!-- plus button to add new encounter -->
+            <button onclick="window.location.href='/add-encounter'">+</button>
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
+        </div>
+    </div>
+
+    <div class="window-content">
+        <!--drpp down to filter encounter by status, calls filterEncounters() on change -->
+>>>>>>> d4bcd42 (updated employee and billing ui)
         <div class="filter-container">
             <select id="filterSelect" onchange="filterEncounters()">
                 <option value="all">All Encounters</option>
@@ -19,6 +42,28 @@
                 <option value="seen">Seen</option>
                 <option value="discharge">Discharge</option>
             </select>
+<<<<<<< HEAD
+
+            <select id="sortSelect" onchange="sortEncounters()" style="margin-left: 10px;">
+                <option value="time">Sort by Time</option>
+                <option value="name">Sort by Patient Name</option>
+                <option value="id">Sort by Patient ID</option>
+            </select>
+
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchEncounters()"
+                autocomplete="off"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
         </div>
 
         <div id="encountersList">
@@ -30,34 +75,95 @@
                     id="encounter-{{ encounter.encounterID }}"
                 >
                     <!-- LINE 1: patient ID in bold -->
+<<<<<<< HEAD
                     <div><strong>{{ patient.patientID }}</strong></div>
 
                     <!-- LINE 2: patient full name -->
                     <div><strong>{{ patient.lastName }}, {{ patient.firstName }}</strong></div>
 
                     <!-- LINE 3: time | status | triage -->
+=======
+                    <div>
+                        <strong>{{ patient.patientID }}</strong>
+                    </div>
+                    <!-- LINE 2: patient name in bold -->
+                    <div>
+                        <strong>{{ patient.lastName }}, {{ patient.firstName }}</strong>
+                    </div>
+                    <!-- LINE 3: small grey text with time / status / triage -->
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
                     <div class="list-item-text">
                         {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if encounter.checkInTime else 'N/A' }}
                         | Status: {{ encounter.encounterStatus }}
                         | Triage: {{ encounter.triageLevel }}
                     </div>
+<<<<<<< HEAD
                 </div>
                 {% endfor %}
             {% else %}
                 <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
                     No encounters found
                 </p>
+=======
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                    No encounters found
+                </p>
+=======
+        </div>
+        <!--list of encounters if filled using jinja -->
+        <div id="encountersList">
+            {% if encounters %} {% for encounter in encounters %}
+            <!--is a list item that uses it's id to select encounter -->
+            <div
+                class="list-item"
+                onclick="selectEncounter('{{ encounter.encounterID }}')"
+                id="encounter-{{ encounter.encounterID }}"
+            >
+                <div>
+                    <!--this is what the item looks like on the list, strong means the big bold text -->
+                    <strong>ID: {{ encounter.patientID}}</strong>
+                </div>
+                <!--this is the subtext -->
+                <div class="list-item-text">
+                    {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if
+                    encounter.checkInTime else 'N/A' }} | Status: {{
+                    encounter.encounterStatus }} | Triage: {{
+                    encounter.triageLevel }}
+                </div>
+                <!--if there are no encounters then it shows this -->
+            </div>
+            {% endfor %} {% else %}
+            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                No encounters found
+            </p>
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             {% endif %}
         </div>
     </div>
 </div>
 
+<<<<<<< HEAD
 <!-- RIGHT WINDOW : encounter details -->
+=======
+<!-- right window -->
+>>>>>>> d4bcd42 (updated employee and billing ui)
 <div class="window">
     <div class="window-header">
         <h3>Encounter Info</h3>
     </div>
+<<<<<<< HEAD
 
+=======
+<<<<<<< HEAD
+
+=======
+    <!--placeholder before you see anything -->
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     <div class="window-content" id="encounterInfo">
         <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
             Select an encounter to view details
@@ -65,8 +171,24 @@
     </div>
 </div>
 
+<<<<<<< HEAD
 <!-- SCRIPT : behaviour for selecting/filtering encounters -->
 <script>
+<<<<<<< HEAD
+=======
+    let selectedEncounterId = null;
+
+    function selectEncounter(encounterId) {
+        if (selectedEncounterId) {
+            const prevSelected = document.getElementById("encounter-" + selectedEncounterId);
+            if (prevSelected) prevSelected.classList.remove("selected");
+        }
+
+=======
+<!--script that outlines how interactions work on right page -->
+<script>
+    //keeps tracks of currently selected encounter
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     let selectedEncounterId = null;
 
     function selectEncounter(encounterId) {
@@ -75,21 +197,50 @@
             if (prev) prev.classList.remove("selected");
         }
 
+<<<<<<< HEAD
+=======
+        // add orange highlight to one clicked
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
         const selected = document.getElementById("encounter-" + encounterId);
         if (selected) selected.classList.add("selected");
         selectedEncounterId = encounterId;
 
+<<<<<<< HEAD
         fetch("/encounter-details/" + encounterId)
             .then(res => res.json())
             .then(data => displayEncounterInfo(data))
             .catch(err => {
+=======
+<<<<<<< HEAD
+        fetch("/encounter-details/" + encounterId)
+            .then(res => res.json())
+            .then(data => displayEncounterInfo(data))
+            .catch(err => {
+=======
+        // load encounter details
+        fetch("/encounter-details/" + encounterId)
+            .then((response) => response.json()) //this is where it takes the json to display
+            .then((data) => {
+                //display data in right window using this function below
+                displayEncounterInfo(data);
+            })
+            .catch((error) => {
+                //catch error
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
                 document.getElementById("encounterInfo").innerHTML =
                     '<p style="color: #e74c3c;">Error loading encounter details</p>';
             });
     }
 
     function displayEncounterInfo(encounter) {
+<<<<<<< HEAD
         const infoDiv = document.getElementById("encounterInfo");
+=======
+        //this is format to show the json we pass through on right page
+        const infoDiv = document.getElementById("encounterInfo"); //shows all encounterfields in a table, had help with this online
+>>>>>>> d4bcd42 (updated employee and billing ui)
         infoDiv.innerHTML = `
             <h2 style="margin-bottom: 20px; color: #2c3e50;">Encounter Details</h2>
             <table style="width: 100%; border-collapse: collapse;">
@@ -121,21 +272,116 @@
         `;
     }
 
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+    function filterEncounters() {
+        const filterValue = document.getElementById("filterSelect").value;
+        const items = document.querySelectorAll("#encountersList .list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (filterValue === "all") {
+                // keep whatever search has done; only hide if status doesn't match
+                if (text.includes("status: ")) {
+                    item.style.display = item.style.display === "none"
+                        ? "none"
+                        : "block";
+                }
+            } else {
+                if (text.includes("status: " + filterValue)) {
+                    if (item.style.display !== "none") item.style.display = "block";
+=======
+    //filter encounters when you change the dropdown
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
     function filterEncounters() {
         const filterValue = document.getElementById("filterSelect").value;
         const items = document.querySelectorAll(".list-item");
 
+<<<<<<< HEAD
         items.forEach(item => {
+=======
+        //loop through all enconter items
+        items.forEach((item) => {
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             if (filterValue === "all") {
+                //show everything if all is selected
                 item.style.display = "block";
             } else {
+                //otherwise check if stsatus matches the filter
                 const text = item.textContent.toLowerCase();
+<<<<<<< HEAD
                 item.style.display = text.includes("status: " + filterValue)
                     ? "block"
                     : "none";
+=======
+                if (text.includes("status: " + filterValue)) {
+                    item.style.display = "block";
+>>>>>>> d4bcd42 (updated employee and billing ui)
+                } else {
+                    item.style.display = "none";
+                }
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
             }
         });
     }
+<<<<<<< HEAD
+
+    function searchEncounters() {
+        const searchValue = document.getElementById("searchInput").value.toLowerCase();
+        const items = document.querySelectorAll("#encountersList .list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchValue)) {
+                // don't override status filter if it already hid it
+                if (item.dataset.hiddenByStatus !== "true") {
+                    item.style.display = "block";
+                }
+            } else {
+                item.style.display = "none";
+            }
+        });
+    }
+
+    function sortEncounters() {
+        const sortValue = document.getElementById("sortSelect").value;
+        const list = document.getElementById("encountersList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) => {
+            const divsA = a.getElementsByTagName("div");
+            const divsB = b.getElementsByTagName("div");
+
+            const idA = divsA[0]?.innerText.trim() || "";
+            const idB = divsB[0]?.innerText.trim() || "";
+
+            const nameA = divsA[1]?.innerText.trim() || "";
+            const nameB = divsB[1]?.innerText.trim() || "";
+
+            const lineA = divsA[2]?.innerText || "";
+            const lineB = divsB[2]?.innerText || "";
+            const timeA = lineA.split("|")[0].trim(); // "YYYY/MM/DD HH:MM"
+            const timeB = lineB.split("|")[0].trim();
+
+            if (sortValue === "id") {
+                return idA.localeCompare(idB);
+            } else if (sortValue === "name") {
+                return nameA.localeCompare(nameB);
+            } else {
+                // default: time (string compare works with this format)
+                return timeA.localeCompare(timeB);
+            }
+        });
+
+        items.forEach((item) => list.appendChild(item));
+    }
 </script>
 
+<<<<<<< HEAD
+=======
+=======
+</script>
+>>>>>>> d4bcd42 (updated employee and billing ui)
+>>>>>>> 511136a8cad15837dabe6d30d7b976191302104a
 {% endblock %}
