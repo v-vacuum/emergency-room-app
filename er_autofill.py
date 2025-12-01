@@ -58,7 +58,6 @@ HOSPITAL_NAMES = [
     "Brooks Health Centre",
     "Canmore General Hospital",
     "Cardston Health Centre",
-    "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
     "Chinook Regional Hospital (Lethbridge)",
     "Claresholm General Hospital",
     "Cold Lake Healthcare Centre",
@@ -251,24 +250,24 @@ def insert_rooms(conn, occupied_pairs):
         while True:
             floor = str(random.choice(floors))
             roomNumber = floor + str(random.choice(roomNumbers)).zfill(2)
-            
-            if roomNumber not in used: 
+
+            if roomNumber not in used:
                 break
 
         used.add(roomNumber)
         rows.append((roomNumber, floor, random.choice(["1","2","3","4","5"]), "occupied", pat_id, enc_id))
-    
+
     # Create remaining rooms
     while len(rows) < N_ROOMS:
         for floor in floors:
             for subRoomNumber in roomNumbers:
                 roomNumber = str(floor) + str(subRoomNumber).zfill(2)
-                if roomNumber in used: 
+                if roomNumber in used:
                     continue
-                
+
                 used.add(roomNumber)
                 rows.append((roomNumber, floor, random.choice(["1","2","3","4","5"]), "available", None, None))
-        
+
     cur = conn.cursor()
     cur.executemany("INSERT INTO room VALUES (%s,%s,%s,%s,%s,%s)", rows)
     conn.commit()
@@ -336,10 +335,10 @@ def insert_erhandoff(conn, ambulances, encounters):
     for _ in range(N_ERHANDOFF):
         lic, _, _ = random.choice(ambulances)
         enc_id, pat_id = random.choice(encounters)
-        data.append((lic, 
-                     random.choice(HOSPITAL_NAMES), 
+        data.append((lic,
+                     random.choice(HOSPITAL_NAMES),
                      random_past_datetime(90),
-                     fake.sentence(nb_words=10) if random.random() < 0.7 else None, 
+                     fake.sentence(nb_words=10) if random.random() < 0.7 else None,
                      pat_id, enc_id))
     cur = conn.cursor()
     cur.executemany("""
