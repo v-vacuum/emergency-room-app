@@ -448,6 +448,40 @@ def patient_details(patient_id):
             return jsonify({'error': 'Patient not found'}), 404
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+    
+@app.route('/patient/<patientID>/delete-contact/<phoneNumber>')
+def delete_contact(patientID, phoneNumber):
+    contact = EmergencyContact.query.get((patientID, phoneNumber))
+    if not contact:
+        flash("Emergency contact not found.", "danger")
+        return redirect("/patients")
+
+    try:
+        db.session.delete(contact)
+        db.session.commit()
+        flash("Emergency contact deleted.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(str(e), "danger")
+
+    return redirect("/patients")
+
+@app.route('/patient/<patientID>/delete-insurance/<policyNumber>')
+def delete_insurance(patientID, policyNumber):
+    insurance = Insurance.query.get((patientID, policyNumber))
+    if not insurance:
+        flash("Insurance not found.", "danger")
+        return redirect("/patients")
+
+    try:
+        db.session.delete(insurance)
+        db.session.commit()
+        flash("Insurance deleted.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(str(e), "danger")
+
+    return redirect("/patients")
 
 #add new patient page
 # handles both showing form (GET) and processing it (POST)

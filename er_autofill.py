@@ -24,7 +24,6 @@ N_INSURANCES = 65
 N_BILLING = 125
 N_ERHANDOFF = 80
 N_DELIVERS = 70
-N_RESULTSIN = 90
 N_EMERGENCY_CONTACTS = 85
 N_MEDINV = 28
 N_MEDDISP = 110
@@ -139,7 +138,7 @@ def clear_all_tables(conn):
     cur = conn.cursor()
     cur.execute("SET FOREIGN_KEY_CHECKS = 0;")
     tables = [
-        "resultsIn", "delivers", "ERHandoff", "invoiceAdjustment", "billingInvoice",
+        "delivers", "ERHandoff", "invoiceAdjustment", "billingInvoice",
         "room", "encounter", "emergencyContact", "insurance", "prescribedByDoc",
         "medDisp", "medInv", "treatedByDoc", "triagedByNurse",
         "ambulance", "employee", "patient"
@@ -351,7 +350,7 @@ def insert_erhandoff(conn, ambulances, encounters):
     cur.close()
     return handoffs
 
-def insert_delivers_and_resultsin(conn, ambulances, encounters, handoffs):
+def insert_delivers(conn, ambulances, encounters):
     cur = conn.cursor()
 
     # delivers – avoid duplicate PK
@@ -368,21 +367,6 @@ def insert_delivers_and_resultsin(conn, ambulances, encounters, handoffs):
         attempts += 1
     if delivers_data:
         cur.executemany("INSERT INTO delivers VALUES (%s,%s,%s)", delivers_data)
-
-    # resultsIn – avoid duplicate PK
-    seen_resultsin = set()
-    results_data = []
-    attempts = 0
-    while len(results_data) < N_RESULTSIN and attempts < N_RESULTSIN * 10:
-        handoff_id, lic = random.choice(handoffs)
-        enc_id, pat_id = random.choice(encounters)
-        key = (handoff_id, lic, pat_id, enc_id)
-        if key not in seen_resultsin:
-            seen_resultsin.add(key)
-            results_data.append((handoff_id, lic, enc_id, pat_id))
-        attempts += 1
-    if results_data:
-        cur.executemany("INSERT INTO resultsIn VALUES (%s,%s,%s,%s)", results_data)
 
     conn.commit()
     cur.close()
@@ -476,7 +460,7 @@ def main():
 
         print("Inserting emergency contacts..."); insert_emergency_contacts(conn, patients)
         print("Inserting ER handoffs..."); handoffs = insert_erhandoff(conn, ambulances, encounters)
-        print("Inserting delivers & resultsIn..."); insert_delivers_and_resultsin(conn, ambulances, encounters, handoffs)
+        print("Inserting delivers"); insert_delivers(conn, ambulances, encounters)
 
         print("Inserting medication inventory..."); medinv = insert_med_inventory(conn)
         print("Inserting dispensed meds..."); insert_med_dispensed(conn, medinv, all_employees)

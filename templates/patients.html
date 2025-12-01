@@ -34,12 +34,9 @@
                 onclick="selectPatient('{{ patient.patientID }}')"
                 id="patient-{{ patient.patientID }}"
             >
-                <div><strong>{{ patient.patientID }}</strong></div>
-
-                <div class="list-item-text">
-                    {{ patient.firstName }} {% if patient.middleName %} {{
-                    patient.middleName[0] }}.{% endif %} {{ patient.lastName }}
-                </div>
+                <strong>{{ patient.patientID }}</strong>
+                <div></div>
+                <strong>{{ patient.firstName }} {% if patient.middleName %} {{patient.middleName[0] }}.{% endif %} {{ patient.lastName }}</strong>
 
                 <div class="list-item-text">
                     {% if patient.phoneNumber %} ({{ '%010d' %
@@ -91,7 +88,7 @@
 
         <div class="window-controls">
             <button type="submit" style="background: #e67e22">Submit</button>
-            <button onclick="closeForm()">Close</button>
+            <button onclick="closeContactForm()">Close</button>
         </div>
     </form>
 </div>
@@ -179,17 +176,10 @@
         </table>
 
         <!-- Emergency Contacts -->
-        <h3 style="margin-top:30px; color:#2c3e50;">
-            Emergency Contacts
-            <button style="                background-color: #7f8c8d;
-            border: none;
-            color: white;
-            padding: 5px 10px;
-            border-radius: 3px;
-            cursor: pointer;
-            font-size: 12px;
-" onclick="openForm()" class="list-button">Add Contact</button>
-        </h3>
+        <div style="display:flex; justify-content: space-between;">
+            <h3 style="margin-top:30px; color:#2c3e50;">Emergency Contacts</h3>
+                <button class="window-button" onclick="openContactForm()">Add Contact</button>
+        </div>
 
         <div>
             ${
@@ -199,7 +189,10 @@
                               (c) => `
                     <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
                         <strong>${c.contactName}</strong><br>
-                        <span style="color:#666;">Phone: ${c.contactPhoneNo || "N/A"}</span>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color:#666;">Phone: ${c.contactPhoneNo || "N/A"}</span>
+                            <button class="delete-button" onclick="event.stopPropagation(); deleteContact('${patient.patientID}', '${c.contactPhoneNo}')">Delete</button>
+                        </div>
                     </div>
                 `,
                           )
@@ -209,32 +202,27 @@
         </div>
 
         <!-- Insurance -->
-        <h3 style="margin-top:30px; color:#2c3e50;">
-            Insurances
-            <button style="                background-color: #7f8c8d;
-            border: none;
-            color: white;
-            padding: 5px 10px;
-            border-radius: 3px;
-            cursor: pointer;
-            font-size: 12px;
-" onclick="openInsuranceForm()" class="list-button">Add Insurance</button>
-        </h3>
-
+        <div style="display:flex; justify-content: space-between;">
+            <h3 style="margin-top:30px; color:#2c3e50;">Insurances</h3>
+                <button class="window-button" onclick="openInsuranceForm()">Add Insurance</button>
+        </div>
         <div>
             ${
                 patient.insurances?.length
                     ? patient.insurances
                           .map(
                               (i) => `
-                    <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
-                        <strong>${i.companyName}</strong><br>
-                        <span style="color:#666;">Policy Number: ${i.policyNumber}</span><br>
-                        <span style="color:#666;">Member: ${i.memberName || "N/A"}</span><br>
-                        <span style="color:#666;">Membership ID: ${i.memberID || "N/A"}</span><br>
-                        <span style="color:#666;">Coverage Available: ${i.coverageAvailable || "0"}</span>
-                    </div>
-                `,
+                                    <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
+                                        <strong>${i.companyName}</strong><br>
+                                        <span style="color:#666;">Policy Number: ${i.policyNumber}</span><br>
+                                        <span style="color:#666;">Member: ${i.memberName || "N/A"}</span><br>
+                                        <span style="color:#666;">Membership ID: ${i.memberID || "N/A"}</span><br>
+                                        <div style="display: flex; justify-content: space-between;">
+                                            <span style="color:#666;">Coverage Available: ${i.coverageAvailable || "0"}</span>
+                                            <button class="delete-button" onclick="event.stopPropagation(); deleteInsurance('${patient.patientID}', '${i.policyNumber}')">Delete</button>
+                                        </div>
+                                    </div>
+                                `,
                           )
                           .join("")
                     : '<p style="color:#7f8c8d;">No insurances on file</p>'
@@ -275,12 +263,12 @@
         items.forEach((item) => list.appendChild(item));
     }
 
-    function openForm() {
+    function openContactForm() {
         document.getElementById("formPatientID").value = selectedPatientId;
         document.getElementById("econtactForm").style.display = "flex";
     }
 
-    function closeForm() {
+    function closeContactForm() {
         document.getElementById("econtactForm").style.display = "none";
     }
 
@@ -290,6 +278,16 @@
 
     function closeInsuranceForm() {
         document.getElementById("insuranceForm").style.display = "none";
+    }
+
+    function deleteContact(patientID, phoneNumber) {
+        if (!confirm("Delete this emergency contact (" + phoneNumber + ")?")) return;
+        window.location.href = "/patient/" + patientID + "/delete-contact/" + phoneNumber;
+    }
+
+    function deleteInsurance(patientID, policyNumber) {
+        if (!confirm("Delete this insurance (" + policyNumber + ")?")) return;
+        window.location.href = "/patient/" + patientID + "/delete-insurance/" + policyNumber;
     }
 </script>
 

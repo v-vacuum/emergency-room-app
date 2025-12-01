@@ -99,15 +99,33 @@
                 font-size: 12px;
             }
 
-            .window-controls button:hover {
-                background-color: #5d6d7e;
-            }
-
             .window-content {
                 /*window content is the main scollable area in each window*/
                 flex: 1;
                 padding: 15px;
                 overflow-y: auto;
+            }
+
+            .window-button {
+                background-color: #7f8c8d; color: white;
+                margin-top: 25px;
+                max-height: 25px;
+                border: none; border-radius: 3px;
+                padding: 5px 10px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            .delete-button {
+                color: white; background-color: red; 
+                padding-left: 6px; padding-right: 6px; 
+                border-width: 0px; border-radius: 3px
+            }
+
+            .window-controls button:hover,
+            .delete-button:hover,
+            .window-button:hover {
+                background-color: #5d6d7e;
             }
 
             /* filter dropdown @top of left window*/
@@ -228,6 +246,7 @@
                 border-radius: 5px;
                 font-size: 14px;
             }
+
         </style>
     </head>
     <body>
