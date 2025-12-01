@@ -99,7 +99,7 @@ if you run flask, but don't see the database you're connected to/have an issue
 1. check that your .env variables for password and database that you want to access is correct
 2. check that mysql is running, you don't need mysqlworkbench for mysql to run
 
-to connect to mysql (i only know mac instructions, sorry kaelin you're lowkey on your own):
+to connect to mysql (mac instructions):
 ```bash
 mysql -u root -p
 # Enter your password
