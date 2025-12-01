@@ -1,17 +1,15 @@
-{% extends 'base.html' %} {% block content %}
+{% extends 'base.html' %}
+
+{% block content %}
 <!-- LEFT WINDOW : list of encounters -->
 <div class="window">
     <div class="window-header">
         <h3>Encounters</h3>
         <div class="window-controls">
-            <!-- plus button to add new encounter -->
-            <button
-                onclick="window.location.href='{{ url_for('add_encounters') }}'"
-            >
-                +
-            </button>
+            <button onclick="window.location.href='{{ url_for('add_encounters') }}'">+</button>
         </div>
     </div>
+
     <div class="window-content">
         <!-- drop down to filter encounters by status -->
         <div class="filter-container">
@@ -24,34 +22,31 @@
         </div>
 
         <div id="encountersList">
-            {% if encounters %} {% for encounter, patient in encounters %}
-            <div
-                class="list-item"
-                onclick="selectEncounter('{{ encounter.encounterID }}')"
-                id="encounter-{{ encounter.encounterID }}"
-            >
-                <!-- LINE 1: patient ID in bold -->
-                <div>
-                    <strong>{{ patient.patientID }}</strong>
+            {% if encounters %}
+                {% for encounter, patient in encounters %}
+                <div
+                    class="list-item"
+                    onclick="selectEncounter('{{ encounter.encounterID }}')"
+                    id="encounter-{{ encounter.encounterID }}"
+                >
+                    <!-- LINE 1: patient ID in bold -->
+                    <div><strong>{{ patient.patientID }}</strong></div>
+
+                    <!-- LINE 2: patient full name -->
+                    <div><strong>{{ patient.lastName }}, {{ patient.firstName }}</strong></div>
+
+                    <!-- LINE 3: time | status | triage -->
+                    <div class="list-item-text">
+                        {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if encounter.checkInTime else 'N/A' }}
+                        | Status: {{ encounter.encounterStatus }}
+                        | Triage: {{ encounter.triageLevel }}
+                    </div>
                 </div>
-                <!-- LINE 2: patient name in bold -->
-                <div>
-                    <strong
-                        >{{ patient.lastName }}, {{ patient.firstName }}</strong
-                    >
-                </div>
-                <!-- LINE 3: small grey text with time / status / triage -->
-                <div class="list-item-text">
-                    {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if
-                    encounter.checkInTime else 'N/A' }} | Status: {{
-                    encounter.encounterStatus }} | Triage: {{
-                    encounter.triageLevel }}
-                </div>
-            </div>
-            {% endfor %} {% else %}
-            <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
-                No encounters found
-            </p>
+                {% endfor %}
+            {% else %}
+                <p style="text-align: center; color: #7f8c8d; margin-top: 20px">
+                    No encounters found
+                </p>
             {% endif %}
         </div>
     </div>
@@ -62,6 +57,7 @@
     <div class="window-header">
         <h3>Encounter Info</h3>
     </div>
+
     <div class="window-content" id="encounterInfo">
         <p style="text-align: center; color: #7f8c8d; margin-top: 50px">
             Select an encounter to view details
@@ -71,30 +67,22 @@
 
 <!-- SCRIPT : behaviour for selecting/filtering encounters -->
 <script>
-    // keeps track of currently selected encounter
     let selectedEncounterId = null;
 
     function selectEncounter(encounterId) {
-        // remove previous choice
         if (selectedEncounterId) {
-            const prevSelected = document.getElementById(
-                "encounter-" + selectedEncounterId,
-            );
-            if (prevSelected) prevSelected.classList.remove("selected");
+            const prev = document.getElementById("encounter-" + selectedEncounterId);
+            if (prev) prev.classList.remove("selected");
         }
 
-        // add orange highlight to clicked one
         const selected = document.getElementById("encounter-" + encounterId);
         if (selected) selected.classList.add("selected");
         selectedEncounterId = encounterId;
 
-        // load encounter details
         fetch("/encounter-details/" + encounterId)
-            .then((response) => response.json())
-            .then((data) => {
-                displayEncounterInfo(data);
-            })
-            .catch((error) => {
+            .then(res => res.json())
+            .then(data => displayEncounterInfo(data))
+            .catch(err => {
                 document.getElementById("encounterInfo").innerHTML =
                     '<p style="color: #e74c3c;">Error loading encounter details</p>';
             });
@@ -133,23 +121,21 @@
         `;
     }
 
-    // filter encounters by status (left pane dropdown)
     function filterEncounters() {
         const filterValue = document.getElementById("filterSelect").value;
         const items = document.querySelectorAll(".list-item");
 
-        items.forEach((item) => {
+        items.forEach(item => {
             if (filterValue === "all") {
                 item.style.display = "block";
             } else {
                 const text = item.textContent.toLowerCase();
-                if (text.includes("status: " + filterValue)) {
-                    item.style.display = "block";
-                } else {
-                    item.style.display = "none";
-                }
+                item.style.display = text.includes("status: " + filterValue)
+                    ? "block"
+                    : "none";
             }
         });
     }
 </script>
+
 {% endblock %}
