@@ -31,10 +31,6 @@ app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{db_user}:{db_password
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
 
-# DEBUG: show the loaded connection string
-print("LOADED DB URI:", app.config['SQLALCHEMY_DATABASE_URI'])
-
-
 # initialize sqlalchemy
 db = SQLAlchemy(app)
 
