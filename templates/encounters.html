@@ -147,6 +147,11 @@
         const filterValue = document.getElementById("filterSelect").value;
         const items = document.querySelectorAll("#encountersList .list-item");
 
+        // Unhide all items
+        items.forEach((item) => {
+            item.style.display = "block";
+        });
+
         items.forEach((item) => {
             const text = item.textContent.toLowerCase();
             if (filterValue === "all") {
