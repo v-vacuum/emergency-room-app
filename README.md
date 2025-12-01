@@ -1,4 +1,5 @@
 # ER Database App
+We decided to build a transaction-based web application for a hospital emergency room that can track patients, encounters, staff activity, medication inventory/dispensing, insurance, and billing. This emergency room database can be used for any Albertan hospital and potentially other provinces that follow a similar system. 
 
 ## Setup Instructions
 
@@ -93,11 +94,11 @@ python3 er_autofill.py
 
 fyi: if you run the flask program, and the webpage doesn't show up, just restart the server
 
-## troubleshooting
+## Troubleshooting
 
-if you run flask, but don't see the database you're connected to/have an issue
-1. check that your .env variables for password and database that you want to access is correct
-2. check that mysql is running, you don't need mysqlworkbench for mysql to run
+If you run flask, but don't see the database you're connected to/have an issue:
+1. Check that your .env variables for password and database that you want to access is correct
+2. Check that mysql is running, you don't need mysqlworkbench for mysql to run
 
 to connect to mysql (mac instructions):
 ```bash
