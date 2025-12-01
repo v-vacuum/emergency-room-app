@@ -57,6 +57,120 @@ LOCK TABLES `patient` WRITE;
 /*!40000 ALTER TABLE `patient` ENABLE KEYS */;
 UNLOCK TABLES;
 
+
+--
+-- Table structure for table `emergencyContact`
+--
+
+DROP TABLE IF EXISTS `emergencyContact`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `emergencyContact` (
+  `patientID` VARCHAR(11) NOT NULL,
+  `contactName` VARCHAR(50) DEFAULT NULL,
+  `contactPhoneNo` int(10) NOT NULL,
+
+  -- Emergency contact is a multivalued attribute of patientID
+  PRIMARY KEY(`patientID`, `contactPhoneNo`),
+
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`) 
+    ON DELETE CASCADE 
+    ON UPDATE CASCADE,
+
+  CONSTRAINT `chk_contact_phone_pos` CHECK (`contactPhoneNo` >= 0)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `emergencyContact`
+--
+
+LOCK TABLES `emergencyContact` WRITE;
+/*!40000 ALTER TABLE `emergencyContact` DISABLE KEYS */;
+/*!40000 ALTER TABLE `emergencyContact` ENABLE KEYS */;
+UNLOCK TABLES;
+
+
+--
+-- Table structure for table `insurance`
+--
+
+DROP TABLE IF EXISTS `insurance`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `insurance` (
+  `patientID` VARCHAR(11) NOT NULL,
+  `policyNumber` BIGINT(11) NOT NULL,
+  `memberID` BIGINT(10) NOT NULL,
+  `memberName` VARCHAR(50) NOT NULL,
+  `companyName` VARCHAR(50) NOT NULL,
+  `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
+
+  -- insurance is a weak entity of patient
+  PRIMARY KEY (`patientID`, `policyNumber`),
+
+  -- If an insurance exists that references the patient P,
+  -- Deleting P will delete all referencing insurances
+  -- Updating P will update for all referencing insurances
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE,
+
+  CONSTRAINT `chk_policyNumber_nonNegative` CHECK (`policyNumber` >= 0),
+  CONSTRAINT `chk_coverage_nonnegative` CHECK (`coverageAvailable` >= 0)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `insurance`
+--
+
+LOCK TABLES `insurance` WRITE;
+/*!40000 ALTER TABLE `insurance` DISABLE KEYS */;
+/*!40000 ALTER TABLE `insurance` ENABLE KEYS */;
+UNLOCK TABLES;
+
+
+--
+-- Table structure for table `encounter`
+--
+
+DROP TABLE IF EXISTS `encounter`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `encounter` (
+  `patientID` VARCHAR(11) NOT NULL,
+  `encounterID` VARCHAR(10) NOT NULL,
+  -- triage number urgency: 1 (most) <-> 5 (least)
+  `triageLevel` enum('1','2','3','4','5') DEFAULT '5',
+  `checkInTime` timestamp NULL DEFAULT NULL,
+  `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT 'waiting',
+  `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT 'walk in',
+
+  -- Encounter is a weak entity of patient
+  PRIMARY KEY (`patientID`, `encounterID`),
+
+  -- If an encounter exists that references the patient P,
+  -- Deleting P will raise an error
+  -- Updating P will update for all referencing encounters
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+    ON UPDATE CASCADE
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `encounter`
+--
+
+LOCK TABLES `encounter` WRITE;
+/*!40000 ALTER TABLE `encounter` DISABLE KEYS */;
+/*!40000 ALTER TABLE `encounter` ENABLE KEYS */;
+UNLOCK TABLES;
+
+
 --
 -- Table structure for table `employee`
 --
@@ -93,38 +207,6 @@ LOCK TABLES `employee` WRITE;
 /*!40000 ALTER TABLE `employee` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `encounter`
---
-
-DROP TABLE IF EXISTS `encounter`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `encounter` (
-  `patientID` VARCHAR(11) NOT NULL,
-  `encounterID` VARCHAR(10) NOT NULL,
-  -- triage number urgency: 1 (most) <-> 5 (least)
-  `triageLevel` enum('1','2','3','4','5') DEFAULT '5',
-  `checkInTime` timestamp NULL DEFAULT NULL,
-  `encounterStatus` enum('checked in','waiting','seen','discharge') DEFAULT 'waiting',
-  `arrivalMode` enum('walk in','ambulance','transfer') DEFAULT 'walk in',
-
-  -- Encounter is a weak entity of patient
-  PRIMARY KEY (`patientID`, `encounterID`),
-
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `encounter`
---
-
-LOCK TABLES `encounter` WRITE;
-/*!40000 ALTER TABLE `encounter` DISABLE KEYS */;
-/*!40000 ALTER TABLE `encounter` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `ambulance`
@@ -152,6 +234,7 @@ LOCK TABLES `ambulance` WRITE;
 /*!40000 ALTER TABLE `ambulance` ENABLE KEYS */;
 UNLOCK TABLES;
 
+
 --
 -- Table structure for table `room`
 --
@@ -169,7 +252,12 @@ CREATE TABLE `room` (
 
   PRIMARY KEY (`roomNumber`),
 
-  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`),
+  -- If a room exists that references the encounter E, 
+  -- Deleting E will set the referenced attributes to null
+  -- Updating E will update for all referencing rooms
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
+    ON DELETE SET NULL
+    ON UPDATE CASCADE,
 
   -- Natural: non-negative and non-zero
   CONSTRAINT `chk_room_number_natural` CHECK (`roomNumber` > 0)
@@ -206,8 +294,12 @@ CREATE TABLE `billingInvoice` (
 
   -- Billing invoice is a weak entity of encounter (which is a weak entity of patient)
   PRIMARY KEY (`patientID`, `encounterID`, `invoiceID`),
-
-  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`),
+  
+  -- If a billing invoice exists that references the encounter E, 
+  -- Deleting E will raise an error
+  -- Updating E will update for all referencing billing invoices
+  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
+    ON UPDATE CASCADE,
 
   CONSTRAINT `chk_subtotal_positive` CHECK (`subTotal` >= 0)
 
@@ -222,6 +314,7 @@ LOCK TABLES `billingInvoice` WRITE;
 /*!40000 ALTER TABLE `billingInvoice` DISABLE KEYS */;
 /*!40000 ALTER TABLE `billingInvoice` ENABLE KEYS */;
 UNLOCK TABLES;
+
 
 --
 -- Table structure for table `delivers`
@@ -238,8 +331,13 @@ CREATE TABLE `delivers` (
   -- delivers is a relationship between ambulance and encounter
   PRIMARY KEY (`licenseNo`, `patientID`, `encounterID`),
 
-  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
+  -- If a delivery exists that references the ambulance A and encounter E,
+  -- Deleting A or E will raise an error
+  -- Updating A or E will update for all referencing deliveries
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
+    ON UPDATE CASCADE,
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -253,36 +351,6 @@ LOCK TABLES `delivers` WRITE;
 /*!40000 ALTER TABLE `delivers` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `emergencyContact`
---
-
-DROP TABLE IF EXISTS `emergencyContact`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `emergencyContact` (
-  `patientID` VARCHAR(11) NOT NULL,
-  `contactName` VARCHAR(50) DEFAULT NULL,
-  `contactPhoneNo` int(10) NOT NULL,
-
-  -- Emergency contact is a multivalued attribute of patientID
-  PRIMARY KEY(`patientID`, `contactPhoneNo`),
-
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-
-  CONSTRAINT `chk_contact_phone_pos` CHECK (`contactPhoneNo` >= 0)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `emergencyContact`
---
-
-LOCK TABLES `emergencyContact` WRITE;
-/*!40000 ALTER TABLE `emergencyContact` DISABLE KEYS */;
-/*!40000 ALTER TABLE `emergencyContact` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `ERHandoff`
@@ -294,7 +362,7 @@ DROP TABLE IF EXISTS `ERHandoff`;
 CREATE TABLE `ERHandoff` (
   `handOffID` int NOT NULL AUTO_INCREMENT,
   `licenseNo` VARCHAR(8) NOT NULL,
-  `hospitalName` VARCHAR(50) NOT NULL,
+  `hospitalName` VARCHAR(100) NOT NULL,
   `handOffTime` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
   `patientID` VARCHAR(11) NOT NULL,
@@ -303,8 +371,13 @@ CREATE TABLE `ERHandoff` (
   -- ERHandoff is a weak entity of ambulance
   PRIMARY KEY (`handOffID`, `licenseNo`),
 
-  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
+  -- If a handoff exists that references the ambulance A and encounter E,
+  -- Deleting A or E will raise an error
+  -- Updating A or E will update for all referencing handoffs
+  FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`)
+    ON UPDATE CASCADE,
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -318,41 +391,6 @@ LOCK TABLES `ERHandoff` WRITE;
 /*!40000 ALTER TABLE `ERHandoff` ENABLE KEYS */;
 UNLOCK TABLES;
 
-
---
--- Table structure for table `insurance`
---
-
-DROP TABLE IF EXISTS `insurance`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `insurance` (
-  `patientID` VARCHAR(11) NOT NULL,
-  `policyNumber` BIGINT(11) NOT NULL,
-  `memberID` BIGINT(10) NOT NULL,
-  `memberName` VARCHAR(50) NOT NULL,
-  `companyName` VARCHAR(50) NOT NULL,
-  `coverageAvailable` DECIMAL(10,2) DEFAULT 0,
-
-  -- insurance is a weak entity of patient
-  PRIMARY KEY (`patientID`, `policyNumber`),
-
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-
-  CONSTRAINT `chk_policyNumber_nonNegative` CHECK (`policyNumber` >= 0),
-  CONSTRAINT `chk_coverage_nonnegative` CHECK (`coverageAvailable` >= 0)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `insurance`
---
-
-LOCK TABLES `insurance` WRITE;
-/*!40000 ALTER TABLE `insurance` DISABLE KEYS */;
-/*!40000 ALTER TABLE `insurance` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `invoiceAdjustment`
@@ -371,8 +409,15 @@ CREATE TABLE `invoiceAdjustment` (
   -- invoiceAdjustment is a relationship between insurance and billingInvoice
   PRIMARY KEY (`patientID`, `encounterID`, `invoiceID`, `policyNumber`),
 
-  FOREIGN KEY (`patientID`, `policyNumber`) REFERENCES `insurance` (`patientID`, `policyNumber`),
+  -- If an invoice adjustment exists that references the insurance I and billing invoice BI,
+  -- Deleting I or BI will delete all referencing invoice adjustments
+  -- Updating I or BI will update for all referencing invoice adjustments
+  FOREIGN KEY (`patientID`, `policyNumber`) REFERENCES `insurance` (`patientID`, `policyNumber`)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE,
   FOREIGN KEY (`patientID`, `encounterID`, `invoiceID`) REFERENCES `billingInvoice` (`patientID`, `encounterID`, `invoiceID`)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -440,6 +485,9 @@ CREATE TABLE `medDisp` (
   -- medDisp is a weak entity of medInv
   PRIMARY KEY (`medDispID`),
 
+  -- If a med dispense exists that references the med inventory MI,
+  -- Deleting MI will raise an error
+  -- Updating MI will update all referencing med dispenses
   FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -473,9 +521,15 @@ CREATE TABLE `prescribedByDoc` (
   -- prescribedByDoc is a ternary relationship between patient, doctor, and medDisp
   PRIMARY KEY (`patientID`, `employeeID`, `medName`, `strength`, `dosageForm`),
 
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
-  FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`),
+  -- If a prescription exists that references the patient P, employee E, and med inventory MI,
+  -- Deleting P, E, or MI will raise an error
+  -- Updating P, E, or MI will update for all referencing prescriptions
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+    ON UPDATE CASCADE,
+  FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+    ON UPDATE CASCADE,
   FOREIGN KEY (`medName`, `strength`, `dosageForm`) REFERENCES `medInv` (`medName`, `strength`, `dosageForm`)
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -489,36 +543,6 @@ LOCK TABLES `prescribedByDoc` WRITE;
 /*!40000 ALTER TABLE `prescribedByDoc` ENABLE KEYS */;
 UNLOCK TABLES;
 
---
--- Table structure for table `resultsIn`
---
-
-DROP TABLE IF EXISTS `resultsIn`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `resultsIn` (
-  `handOffID` int NOT NULL,
-  `licenseNo` VARCHAR(8) NOT NULL,
-  `encounterID` VARCHAR(10) NOT NULL,
-  `patientID` VARCHAR(11) NOT NULL,
-
-  -- resultsIn is the relationship between ERHandoff and encounter
-  PRIMARY KEY (`handOffID`, `licenseNo`, `patientID`, `encounterID`),
-
-  FOREIGN KEY (`handOffID`, `licenseNo`) REFERENCES `ERHandoff` (`handOffID`, `licenseNo`),
-  FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
-
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `resultsIn`
---
-
-LOCK TABLES `resultsIn` WRITE;
-/*!40000 ALTER TABLE `resultsIn` DISABLE KEYS */;
-/*!40000 ALTER TABLE `resultsIn` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `treatedByDoc`
@@ -534,8 +558,13 @@ CREATE TABLE `treatedByDoc` (
   -- treatedByDoc is a relationship between patient and doctor
   PRIMARY KEY (`patientID`, `employeeID`),
 
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  -- If a doctor treatment exists that references the patient and employee E
+  -- Deleting P or E will raise an error
+  -- Updating P or E will update for all referencing doctor treatments
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+    ON UPDATE CASCADE,
   FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -563,8 +592,13 @@ CREATE TABLE `triagedByNurse` (
   -- triagedByNurse is a relationship between patient and nurse
   PRIMARY KEY (`patientID`, `employeeID`),
 
-  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`),
+  -- If a nurse triage exists that references the patient and employee E
+  -- Deleting P or E will raise an error
+  -- Updating P or E will update for all referencing nurse triages
+  FOREIGN KEY (`patientID`) REFERENCES `patient` (`patientID`)
+    ON UPDATE CASCADE,
   FOREIGN KEY (`employeeID`) REFERENCES `employee` (`employeeID`)
+    ON UPDATE CASCADE
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
