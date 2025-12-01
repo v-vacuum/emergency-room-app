@@ -66,7 +66,7 @@
                     <div class="list-item-text">
                         {{ handoff.handoffTime.strftime('%Y/%m/%d %H:%M') if handoff.handoffTime else 'N/A' }}
                         | Ambulance: {{ ambulance.licenseNo if ambulance else 'N/A' }}
-                        | Hospital: {{ handoff.hospitalTransferName or 'N/A' }}
+                        | Hospital: {{ handoff.hospitalName or 'N/A' }}
                     </div>
                 </div>
                 {% endfor %}
