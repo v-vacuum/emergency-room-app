@@ -5,12 +5,12 @@
 1. Clone the repository
 ```bash
 git clone git@csgit.ucalgary.ca:vivian.vo1/cpsc471-erapp.git
-cd CPSC471-ERapp
+cd cpsc471-erapp
 ```
 or
 ```bash
 git clone https://csgit.ucalgary.ca/vivian.vo1/cpsc471-erapp.git
-cd CPSC471-ERapp
+cd cpsc471-erapp
 ```
 
 2. Create virtual environment:
