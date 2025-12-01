@@ -34,12 +34,9 @@
                 onclick="selectPatient('{{ patient.patientID }}')"
                 id="patient-{{ patient.patientID }}"
             >
-                <div><strong>{{ patient.patientID }}</strong></div>
-
-                <div class="list-item-text">
-                    {{ patient.firstName }} {% if patient.middleName %} {{
-                    patient.middleName[0] }}.{% endif %} {{ patient.lastName }}
-                </div>
+                <strong>{{ patient.patientID }}</strong>
+                <div></div>
+                <strong>{{ patient.firstName }} {% if patient.middleName %} {{patient.middleName[0] }}.{% endif %} {{ patient.lastName }}</strong>
 
                 <div class="list-item-text">
                     {% if patient.phoneNumber %} ({{ '%010d' %
