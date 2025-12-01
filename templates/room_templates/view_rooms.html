@@ -1,5 +1,6 @@
 {% extends "base.html" %} {% block content %}
 <div>
+    <!-- Floor selector buttons-->
     <div class="floor-toggle-group" style="margin-top: 15px;">
         <label>
             <!-- Select floor 1 by default -->
@@ -18,20 +19,24 @@
         </label>
     </div>
 
+    <!-- Area to display rooms on the selected floor-->
+    <!-- Floor formats must be hardcoded... -->
     <div class="floor-container" style="overflow: hidden;"></div>
-    <!-- need to hardcode floor format -->
+
 </div>
 
-<!-- this is the form popup -->
+<!-- View/update room popup -->
+<!-- Reused from patient.html -->
 <div class="form-popup" id="roomForm">
     <form method="POST" action="/update-room" class="form-container">
         <div style="margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; color: #e67e22;">
             <h2 id="roomNumber"></h2>
-            <input type="hidden" id="roomNumberInput" name="roomNumberInput" />
+            <input type="hidden" id="roomNumberInput" name="roomNumberInput"/>
             <strong id="status"></strong>
         </div>
 
     <!-- PATIENT PICKER MODAL -->
+    <!-- Reused from transfers.html -->
     <div id="candidateModal" style="width: 100%;">
         <div>
             <label style="display: block; margin-bottom: 5px; font-weight: bold"
@@ -74,14 +79,14 @@
                     <tbody id="candidateTableBody"></tbody>
                 </table>
             </div>
+
         </div>
     </div>
 
-
-        <div style="margin-top: 15px;" class="window-controls">
-            <button type="submit" style="background: #e67e22">Submit</button>
-            <button type="button" onclick="closeRoomForm()">Close</button>
-        </div>
+    <div style="margin-top: 15px;" class="window-controls">
+        <button type="submit" style="background: #e67e22">Submit</button>
+        <button type="button" onclick="closeRoomForm()">Close</button>
+    </div>
 
     </form>
 </div>
@@ -123,55 +128,37 @@
     }
 
     /* Room button styling */
-    .room-T5 {
+    .room-button {
         position: relative; top: 5px; left: 10px;
         margin-top: -5px; margin-left:-10px;
         border-width: 5px;
         border-color: black;
+    }
+
+    .room-button:hover{
+        background-color: #e67e22 !important; /* Background color on hover */
+    }
+
+    .T5 {
         width: 100px; height: 100px;
     }
 
-    .room-T4 {
-        position: relative; top: 5px; left: 10px;
-        margin-top: -5px; margin-left:-10px;
-        border-width: 5px;
-        border-color: black;
+    .T4 {
         width: 125px; height: 125px;
     }
 
-    .room-T3 {
-        position: relative; top: 5px; left: 10px;
-        margin-top: -5px; margin-left:-10px;
-        border-width: 5px;
-        border-color: black;
+    .T3 {
         width: 150px; height: 150px;
     }
 
-    .room-T2 {
-        position: relative; top: 5px; left: 10px;
-        margin-top: -5px; margin-left:-10px;
-        border-width: 5px;
-        border-color: black;
+    .T2 {
         width: 175px; height: 175px;
     }
 
-
-    .room-T1 {
-        position: relative; top: 5px; left: 10px;
-        margin-top: -5px; margin-left:-10px;
-        border-width: 5px;
-        border-color: black;
+    .T1 {
         width: 200px; height: 200px;
     }
-
-    .room-T5:hover,
-    .room-T4:hover,
-    .room-T3:hover,
-    .room-T2:hover,
-    .room-T1:hover {
-        background-color: #e67e22 !important; /* Background color on hover */
-}
-
+    
 </style>
 
 <script>
@@ -184,9 +171,7 @@
 
     // Add action for toggles
     floor_toggles.forEach(radio => {
-        radio.addEventListener('change', () => {
-            load_floor_content(radio.value);
-        });
+        radio.addEventListener('change', () => {load_floor_content(radio.value);});
     });
 
     // https://stackoverflow.com/questions/3535055/load-html-file-contents-to-div-without-the-use-of-iframes
@@ -195,7 +180,28 @@
             .then(response => response.text())
             .then(html => {
                 document.querySelector('.floor-container').innerHTML = html;
+                updateRoomStatus(floor);
             })
+    }
+
+    function updateRoomStatus(floor) {
+        fetch('/rooms-on-floor/' + floor)
+            .then(res => res.json())
+            .then(roomData => {
+                for (const roomNumber in roomData) {
+                    const roomStatus = roomData[roomNumber];
+
+                    const button = document.getElementById(roomNumber);
+
+                    if (roomStatus === "occupied") {
+                        button.style.backgroundColor = "#77a6be";
+                        button.style.color = "white";
+                    } else {
+                        button.style.backgroundColor = "white";
+                        button.style.color = "black";
+                    }
+                }
+            });
     }
 
     function openRoomForm(room_number) {
@@ -207,18 +213,11 @@
                 document.getElementById("roomNumberInput").value = room_number;
 
                 status = "Available";
-                roomColour = "white";
-                roomTextColour = "black";
-
                 if (room.roomStatus == "occupied") {
                     status = "Occupied"
-                    roomColour = "#77a6be";
-                    roomTextColour = "white";
                 }
 
                 document.getElementById("status").textContent = status;
-                document.getElementById(room_number).style.backgroundColor = roomColour;
-                document.getElementById(room_number).style.color = roomTextColour;
                 document.getElementById("patientID").value = room.patientID ? room.patientID : "";
             })
 
@@ -229,8 +228,8 @@
         document.getElementById("roomForm").style.display = "none"; // hdie the form
     }
 
+    // Reused code from transfers.html
     const modal = document.getElementById('candidateModal');
-
     const tableBody = document.getElementById('candidateTableBody');
 
     function loadPatients() {
@@ -282,7 +281,6 @@
     // call filter whenever the user types
     searchPatientIdInput.addEventListener('input', filterCandidates);
     searchPatientNameInput.addEventListener('input', filterCandidates);
-
 
     function filterCandidates() {
         const patientIdFilter = searchPatientIdInput.value.toLowerCase();

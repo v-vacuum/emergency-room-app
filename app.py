@@ -770,21 +770,45 @@ def add_insurance():
         flash(f"Error adding insurance: {str(e)}", "danger")
         return redirect(url_for('view_patients'))
 
+
+# FUNCTIONS FOR ROOM
+
+# Render rooms page
 @app.route('/rooms')
 def view_rooms():
     return render_template('room_templates/view_rooms.html')
 
+# Render floor on rooms page
 @app.route("/floor/<int:floor>")
-def get_floor_html(floor):
-    floor_file = f"room_templates/floor_{floor}.html"
-    return render_template(floor_file)
+def view_floor(floor):
+    return render_template(f"room_templates/floor_{floor}.html")
 
+# Get all the rooms on a floor, given the floor number
+@app.route('/rooms-on-floor/<int:floor>')
+def get_floor_rooms(floor):
+    try: 
+        # Query the database for the rooms on the current floor being viewed, get tuples (roomNumber, roomStatus)
+        rooms_tuples = db.session.query(Room.roomNumber, Room.roomStatus).filter_by(floor=floor).all()
+
+        # Turn the list of room tuples into a dictionary where roomNumber:roomStatus
+        rooms_dictionary = dict()
+        for room in rooms_tuples :
+            roomNumber, roomStatus = room
+            rooms_dictionary[roomNumber] = roomStatus
+        
+        return jsonify(rooms_dictionary)
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# Get the details of a specific room, given the room number
 @app.route('/room-details/<room_number>')
 def room_details(room_number):
     try:
+        # Query the database for the specific room
         room = Room.query.get(int(room_number))
         if room:
-            #return everything as son so javascript can display
+            # Return everything as json so javascript can display
             return jsonify({
                 'roomNumber': room.roomNumber,
                 'floor': room.floor,
@@ -796,29 +820,37 @@ def room_details(room_number):
         
         else:
             return jsonify({'error': 'Room not found'}), 404
-        
+    
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-    
+
+# Get all patients that are room candidates
 @app.route("/room-candidates")
 def get_room_candidates():
-    room_patients_tuples = db.session.query(Room.patientID).filter(Room.patientID.isnot(None)).all()
+    try:
+        # Query the database for the patients that are in rooms.
+        room_patients_tuples = db.session.query(Room.patientID).filter(Room.patientID.isnot(None)).all()
 
-    room_patients = []
-    for (patientID, ) in room_patients_tuples:
-        room_patients.append(patientID)
+        # Turn the list of tuples into a list of patientIDs
+        room_patients = []
+        for (patientID, ) in room_patients_tuples:
+            room_patients.append(patientID)
 
-    if room_patients != []:
-        encounters = db.session.query(Encounter.patientID).filter(~Encounter.patientID.in_(room_patients), Encounter.encounterStatus!='discharge').all()
-        patient_ids = [pid for (pid,) in encounters]
+        #
+        if room_patients != []:
+            encounters = db.session.query(Encounter.patientID).filter(~Encounter.patientID.in_(room_patients), Encounter.encounterStatus!='discharge').all()
+            patient_ids = [pid for (pid,) in encounters]
 
-    patients = Patient.query.filter(Patient.patientID.in_(patient_ids)).all()
+        patients = Patient.query.filter(Patient.patientID.in_(patient_ids)).all()
 
-    return jsonify([
-        {"patientID": p.patientID, "firstName": p.firstName,
-         "lastName": p.lastName, "middleName": p.middleName or ""}
-        for p in patients
-    ])
+        return jsonify([
+            {"patientID": p.patientID, "firstName": p.firstName,
+            "lastName": p.lastName, "middleName": p.middleName or ""}
+            for p in patients
+        ])
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
     
 @app.route('/update-room', methods=['POST'])
 def update_room():
