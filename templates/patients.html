@@ -199,7 +199,10 @@
                               (c) => `
                     <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
                         <strong>${c.contactName}</strong><br>
-                        <span style="color:#666;">Phone: ${c.contactPhoneNo || "N/A"}</span>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color:#666;">Phone: ${c.contactPhoneNo || "N/A"}</span>
+                            <button class="delete-button" onclick="event.stopPropagation(); deleteContact('${patient.patientID}', '${c.contactPhoneNo}')">Delete</button>
+                        </div>
                     </div>
                 `,
                           )
@@ -227,14 +230,17 @@
                     ? patient.insurances
                           .map(
                               (i) => `
-                    <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
-                        <strong>${i.companyName}</strong><br>
-                        <span style="color:#666;">Policy Number: ${i.policyNumber}</span><br>
-                        <span style="color:#666;">Member: ${i.memberName || "N/A"}</span><br>
-                        <span style="color:#666;">Membership ID: ${i.memberID || "N/A"}</span><br>
-                        <span style="color:#666;">Coverage Available: ${i.coverageAvailable || "0"}</span>
-                    </div>
-                `,
+                                    <div style="padding:10px; background:#f8f9fa; margin-bottom:10px; border-radius:3px;">
+                                        <strong>${i.companyName}</strong><br>
+                                        <span style="color:#666;">Policy Number: ${i.policyNumber}</span><br>
+                                        <span style="color:#666;">Member: ${i.memberName || "N/A"}</span><br>
+                                        <span style="color:#666;">Membership ID: ${i.memberID || "N/A"}</span><br>
+                                        <div style="display: flex; justify-content: space-between;">
+                                            <span style="color:#666;">Coverage Available: ${i.coverageAvailable || "0"}</span>
+                                            <button class="delete-button" onclick="event.stopPropagation(); deleteInsurance('${patient.patientID}', '${i.policyNumber}')">Delete</button>
+                                        </div>
+                                    </div>
+                                `,
                           )
                           .join("")
                     : '<p style="color:#7f8c8d;">No insurances on file</p>'
@@ -290,6 +296,16 @@
 
     function closeInsuranceForm() {
         document.getElementById("insuranceForm").style.display = "none";
+    }
+
+    function deleteContact(patientID, phoneNumber) {
+        if (!confirm("Delete this emergency contact (" + phoneNumber + ")?")) return;
+        window.location.href = "/patient/" + patientID + "/delete-contact/" + phoneNumber;
+    }
+
+    function deleteInsurance(patientID, policyNumber) {
+        if (!confirm("Delete this insurance (" + policyNumber + ")?")) return;
+        window.location.href = "/patient/" + patientID + "/delete-insurance/" + policyNumber;
     }
 </script>
 
