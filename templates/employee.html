@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div style="display: flex; width: 100%; height: calc(100vh - 60px);">
+
+    <!-- LEFT PANEL ------------------------------------------------------->
+    <div style="width: 45%; border-right: 1px solid #ccc; overflow-y: auto;">
+        <div class="window-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0;">Employees</h3>
+            <a href="/employees/add"
+               style="padding: 8px 14px; background: #95a5a6; color: white; border-radius: 4px; text-decoration: none;">
+               +
+            </a>
+        </div>
+
+        <div class="window-content">
+            <!-- Search -->
+            <input type="text" placeholder="Search..."
+                   style="padding: 10px; width: 90%; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 20px;">
+
+            {% for e in employees %}
+            <a href="/employees/{{ e.employeeID }}"
+               style="display: block; padding: 15px 10px; border-bottom: 1px solid #e2e2e2;
+                      text-decoration: none; color: black;">
+                <strong>{{ e.firstName }} {{ e.lastName }}</strong><br>
+                <span style="font-size: 14px; color: #555;">
+                    ID: {{ e.employeeID }} | {{ e.position }}
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL ------------------------------------------------------>
+    <div style="width: 55%; padding: 20px; overflow-y: auto;">
+        {% if employee %}
+        <h3>Employee Info</h3>
+
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr><td><b>Employee ID:</b></td><td>{{ employee.employeeID }}</td></tr>
+            <tr><td><b>Name:</b></td><td>{{ employee.firstName }} {{ employee.lastName }}</td></tr>
+            <tr><td><b>Position:</b></td><td>{{ employee.position }}</td></tr>
+            <tr><td><b>Pager No:</b></td><td>{{ employee.pagerNo }}</td></tr>
+            <tr><td><b>License No:</b></td><td>{{ employee.licenseNo }}</td></tr>
+        </table>
+
+        <br>
+        <a href="/employees/{{ employee.employeeID }}/edit"
+           class="btn btn-primary"
+           style="padding: 10px 15px; background: #5a5a5a; color: white; border-radius: 4px; text-decoration: none;">
+           Edit Employee
+        </a>
+
+        {% else %}
+        <h3>Select an employee to view details</h3>
+        {% endif %}
+    </div>
+
+</div>
+
+{% endblock %}

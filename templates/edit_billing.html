@@ -1,3 +1,5 @@
+<<<<<<< HEAD
+<<<<<<< HEAD
 {% extends 'base.html' %}
 {% block content %}
 
@@ -48,3 +50,100 @@
 </div>
 
 {% endblock %}
+=======
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Edit Invoice</title>
+=======
+{% extends 'base.html' %}
+{% block content %}
+>>>>>>> d4bcd42 (updated employee and billing ui)
+
+<div style="padding: 20px; background: #e4e8eb; height: 100vh;">
+    <h1>Invoice #{{ invoice.invoice_no }}</h1>
+
+    <div style="
+        background: white;
+        padding: 20px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        max-width: 650px;
+    ">
+
+        <h3>Patient Information</h3>
+        <p><strong>Name:</strong> {{ invoice.patient_name }}</p>
+        <p><strong>Date:</strong> {{ invoice.date }}</p>
+
+        <h3>Charges</h3>
+        <ul>
+            {% for item in invoice.items %}
+                <li>{{ item.description }} — ${{ item.amount }}</li>
+            {% endfor %}
+        </ul>
+
+        <h3>Total: ${{ invoice.total }}</h3>
+
+        <a href="/billing" class="button-grey">Back</a>
+    </div>
+</div>
+
+<<<<<<< HEAD
+<div class="main">
+
+  <h1>Edit Billing Invoice #{{ invoice.invoiceID }}</h1>
+
+  <div class="form-section">
+    <form method="POST" class="form-grid">
+
+      <!-- PATIENT -->
+      <select name="patientID" required>
+        {% for p in patients %}
+        <option value="{{ p.patientID }}" {% if p.patientID == invoice.patientID %}selected{% endif %}>
+          {{ p.firstName }} {{ p.lastName }} ({{ p.patientID }})
+        </option>
+        {% endfor %}
+      </select>
+
+      <!-- ENCOUNTER -->
+      <select name="encounterID" required>
+        {% for e in encounters %}
+        <option value="{{ e.encounterID }}" {% if e.encounterID == invoice.encounterID %}selected{% endif %}>
+          Encounter {{ e.encounterID }} ({{ e.patientID }})
+        </option>
+        {% endfor %}
+      </select>
+
+      <!-- POLICY -->
+      <select name="policyNumber" required>
+        {% for ins in policies %}
+        <option value="{{ ins.policyNumber }}" {% if ins.policyNumber == invoice.policyNumber %}selected{% endif %}>
+          {{ ins.policyNumber }} — {{ ins.companyName }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <!-- SUBTOTAL -->
+      <input type="number" step="0.01" name="subTotal" value="{{ invoice.subTotal }}" min="0">
+
+      <!-- STATUS -->
+      <select name="billingStatus">
+        <option value="draft" {% if invoice.billingStatus=='draft' %}selected{% endif %}>draft</option>
+        <option value="final" {% if invoice.billingStatus=='final' %}selected{% endif %}>final</option>
+        <option value="paid" {% if invoice.billingStatus=='paid' %}selected{% endif %}>paid</option>
+      </select>
+
+      <button type="submit">Save Changes</button>
+
+    </form>
+  </div>
+
+</div>
+
+</body>
+</html>
+>>>>>>> 3db1d61 (created code to insert, edit, delete and view employee and billing)
+=======
+{% endblock %}
+>>>>>>> d4bcd42 (updated employee and billing ui)

@@ -19,6 +19,7 @@ load_dotenv()
 app = Flask(__name__)
 
 
+
 # sqlalchemy config using our env variables
 db_user = os.getenv('MYSQL_USER', 'root')
 db_password = os.getenv('MYSQL_PASSWORD')
@@ -30,6 +31,10 @@ db_name = os.getenv('MYSQL_DB')
 app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key')
+
+# DEBUG: show the loaded connection string
+print("LOADED DB URI:", app.config['SQLALCHEMY_DATABASE_URI'])
+
 
 # initialize sqlalchemy
 db = SQLAlchemy(app)
@@ -378,6 +383,108 @@ def edit_billing(invoice_id):
     return render_template("edit_billing.html", invoice=invoice)
 
 
+# define employee model
+class Employee(db.Model):
+    __tablename__ = 'employee'
+
+    employeeID = db.Column(db.Integer, primary_key=True)
+    pagerNumber = db.Column(db.Integer)
+    firstName = db.Column(db.String(50), nullable=False)
+    middleName = db.Column(db.String(50))
+    lastName = db.Column(db.String(50), nullable=False)
+    licenseNumber = db.Column(db.String(6), nullable=False)
+    isDoctor = db.Column(db.Boolean, default=False)
+    isNurse = db.Column(db.Boolean, default=False)
+
+    def full_name(self):
+        if self.middleName:
+            return f"{self.firstName} {self.middleName} {self.lastName}"
+        return f"{self.firstName} {self.lastName}"
+
+# define billing invoice model
+class BillingInvoice(db.Model):
+    __tablename__ = 'billingInvoice'
+
+    invoiceID = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    encounterID = db.Column(db.String(10), nullable=False)
+    patientID = db.Column(db.String(11), nullable=False)
+    policyNumber = db.Column(db.Integer, nullable=False)
+    invoiceDate = db.Column(db.Date, nullable=False)
+    subTotal = db.Column(db.Numeric(10,2), default=0)
+    billingStatus = db.Column(db.Enum('final', 'draft', 'paid'), default='draft')
+
+# ---------------- EMPLOYEE ROUTES -----------------
+
+@app.route('/employees')
+def employees():
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    return render_template("employees.html", employees=all_emps, employee=None)
+
+@app.route('/employees/<int:emp_id>')
+def employee_detail(emp_id):
+    all_emps = Employee.query.order_by(Employee.employeeID).all()
+    emp = Employee.query.get(emp_id)
+    return render_template("employees.html", employees=all_emps, employee=emp)
+
+@app.route('/employees/add', methods=['GET', 'POST'])
+def add_employee():
+    if request.method == "POST":
+        try:
+            emp = Employee(
+                pagerNumber=request.form['pagerNumber'],
+                firstName=request.form['firstName'],
+                middleName=request.form.get('middleName'),
+                lastName=request.form['lastName'],
+                licenseNumber=request.form['licenseNumber'],
+                isDoctor=1 if request.form.get("role") == "Doctor" else 0,
+                isNurse=1 if request.form.get("role") == "Nurse" else 0
+            )
+            db.session.add(emp)
+            db.session.commit()
+            return redirect("/employees")
+        except Exception as e:
+            db.session.rollback()
+            flash(str(e), "danger")
+    return render_template("add_employee.html")
+
+
+
+# ---------------- BILLING ROUTES -----------------
+
+@app.route('/billing')
+def billing():
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    return render_template("billing_invoice.html", invoices=invoices, invoice=None)
+
+@app.route('/billing/<int:invoice_id>')
+def billing_detail(invoice_id):
+    invoices = BillingInvoice.query.order_by(BillingInvoice.invoiceID).all()
+    invoice = BillingInvoice.query.get(invoice_id)
+    return render_template("billing_invoice.html", invoices=invoices, invoice=invoice)
+
+@app.route('/billing/create', methods=['GET', 'POST'])
+def create_invoice():
+    if request.method == "POST":
+        try:
+            new_inv = BillingInvoice(
+                encounterID=request.form['encounterID'],
+                patientID=request.form['patientID'],
+                policyNumber=request.form['policyNumber'],
+                invoiceDate=datetime.today(),
+                subTotal=request.form['subTotal'],
+                billingStatus='draft'
+            )
+            db.session.add(new_inv)
+            db.session.commit()
+            return redirect("/billing")
+        except Exception as e:
+            db.session.rollback()
+            flash(str(e), "danger")
+
+    patients = Patient.query.all()
+    return render_template("billing_invoice.html", invoices=[], invoice=None, patients=patients)
+
+
 # generate unique patient id using uuid
 def generate_patient_id():
     #  9 int id
@@ -391,9 +498,21 @@ def generate_encounter_id():
 #home page redirects to encounters
 @app.route('/')
 def index():
-    return redirect(url_for('encounters'))
+    return render_template("home.html")
 
-#patient list page, gets all patients and shows in left window
+# test database connection
+@app.route('/test-db')
+def test_db():
+    try:
+        # test connection by running a simple query
+        result = db.session.execute(text("SELECT DATABASE()"))
+        db_name = result.scalar()
+        # display on page
+        content = f"<h1>database connection test</h1><p>connected to: <strong>{db_name}</strong></p>"
+    except Exception as e:
+        content = f"<h1>Connection Failed</h1><p>Error: {str(e)}</p>"
+    return render_template_string(BASE_TEMPLATE.replace('{% block content %}{% endblock %}', content))
+
 @app.route('/patients')
 def view_patients():
     try:
