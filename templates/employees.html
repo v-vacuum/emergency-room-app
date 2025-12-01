@@ -26,7 +26,7 @@
                         {% if emp.isDoctor %}(Doctor){% elif emp.isNurse %}(Nurse){% else %}(Staff){% endif %}
                     </div>
 
-                    <div class="list-button">
+                    <div class="list-button" style="margin-top: -30px;">
                         <button onclick="event.stopPropagation(); openEditForm('{{ emp.employeeID }}')">Edit</button>
                         <button onclick="event.stopPropagation(); deleteEmployee('{{ emp.employeeID }}')" 
                                 style="background:#e74c3c;">Delete</button>
