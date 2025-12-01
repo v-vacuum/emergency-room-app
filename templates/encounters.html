@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-
 {% block content %}
 <!-- LEFT WINDOW : list of encounters -->
 <div class="window">
@@ -11,7 +10,7 @@
     </div>
 
     <div class="window-content">
-        <!-- drop down to filter encounters by status -->
+        <!-- filters: status + sort + search (like patients) -->
         <div class="filter-container">
             <select id="filterSelect" onchange="filterEncounters()">
                 <option value="all">All Encounters</option>
@@ -19,6 +18,27 @@
                 <option value="seen">Seen</option>
                 <option value="discharge">Discharge</option>
             </select>
+
+            <select id="sortSelect" onchange="sortEncounters()" style="margin-left: 10px;">
+                <option value="time">Sort by Time</option>
+                <option value="name">Sort by Patient Name</option>
+                <option value="id">Sort by Patient ID</option>
+            </select>
+
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search..."
+                onkeyup="searchEncounters()"
+                autocomplete="off"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
         </div>
 
         <div id="encountersList">
@@ -30,12 +50,14 @@
                     id="encounter-{{ encounter.encounterID }}"
                 >
                     <!-- LINE 1: patient ID in bold -->
-                    <div><strong>{{ patient.patientID }}</strong></div>
-
-                    <!-- LINE 2: patient full name -->
-                    <div><strong>{{ patient.lastName }}, {{ patient.firstName }}</strong></div>
-
-                    <!-- LINE 3: time | status | triage -->
+                    <div>
+                        <strong>{{ patient.patientID }}</strong>
+                    </div>
+                    <!-- LINE 2: patient name in bold -->
+                    <div>
+                        <strong>{{ patient.lastName }}, {{ patient.firstName }}</strong>
+                    </div>
+                    <!-- LINE 3: small grey text with time / status / triage -->
                     <div class="list-item-text">
                         {{ encounter.checkInTime.strftime('%Y/%m/%d %H:%M') if encounter.checkInTime else 'N/A' }}
                         | Status: {{ encounter.encounterStatus }}
@@ -71,8 +93,8 @@
 
     function selectEncounter(encounterId) {
         if (selectedEncounterId) {
-            const prev = document.getElementById("encounter-" + selectedEncounterId);
-            if (prev) prev.classList.remove("selected");
+            const prevSelected = document.getElementById("encounter-" + selectedEncounterId);
+            if (prevSelected) prevSelected.classList.remove("selected");
         }
 
         const selected = document.getElementById("encounter-" + encounterId);
@@ -123,18 +145,75 @@
 
     function filterEncounters() {
         const filterValue = document.getElementById("filterSelect").value;
-        const items = document.querySelectorAll(".list-item");
+        const items = document.querySelectorAll("#encountersList .list-item");
 
-        items.forEach(item => {
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
             if (filterValue === "all") {
-                item.style.display = "block";
+                // keep whatever search has done; only hide if status doesn't match
+                if (text.includes("status: ")) {
+                    item.style.display = item.style.display === "none"
+                        ? "none"
+                        : "block";
+                }
             } else {
-                const text = item.textContent.toLowerCase();
-                item.style.display = text.includes("status: " + filterValue)
-                    ? "block"
-                    : "none";
+                if (text.includes("status: " + filterValue)) {
+                    if (item.style.display !== "none") item.style.display = "block";
+                } else {
+                    item.style.display = "none";
+                }
             }
         });
+    }
+
+    function searchEncounters() {
+        const searchValue = document.getElementById("searchInput").value.toLowerCase();
+        const items = document.querySelectorAll("#encountersList .list-item");
+
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchValue)) {
+                // don't override status filter if it already hid it
+                if (item.dataset.hiddenByStatus !== "true") {
+                    item.style.display = "block";
+                }
+            } else {
+                item.style.display = "none";
+            }
+        });
+    }
+
+    function sortEncounters() {
+        const sortValue = document.getElementById("sortSelect").value;
+        const list = document.getElementById("encountersList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) => {
+            const divsA = a.getElementsByTagName("div");
+            const divsB = b.getElementsByTagName("div");
+
+            const idA = divsA[0]?.innerText.trim() || "";
+            const idB = divsB[0]?.innerText.trim() || "";
+
+            const nameA = divsA[1]?.innerText.trim() || "";
+            const nameB = divsB[1]?.innerText.trim() || "";
+
+            const lineA = divsA[2]?.innerText || "";
+            const lineB = divsB[2]?.innerText || "";
+            const timeA = lineA.split("|")[0].trim(); // "YYYY/MM/DD HH:MM"
+            const timeB = lineB.split("|")[0].trim();
+
+            if (sortValue === "id") {
+                return idA.localeCompare(idB);
+            } else if (sortValue === "name") {
+                return nameA.localeCompare(nameB);
+            } else {
+                // default: time (string compare works with this format)
+                return timeA.localeCompare(timeB);
+            }
+        });
+
+        items.forEach((item) => list.appendChild(item));
     }
 </script>
 

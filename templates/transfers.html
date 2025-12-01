@@ -10,6 +10,29 @@
         </div>
     </div>
     <div class="window-content">
+        <!-- sort + search, similar to patients -->
+        <div class="filter-container">
+            <select id="transferSortSelect" onchange="sortTransfers()">
+                <option value="time">Sort by Time</option>
+                <option value="name">Sort by Patient Name</option>
+                <option value="hospital">Sort by Hospital</option>
+            </select>
+            <input
+                type="text"
+                id="transferSearchInput"
+                placeholder="Search..."
+                onkeyup="searchTransfers()"
+                autocomplete="off"
+                style="
+                    padding: 8px;
+                    border: 1px solid #bdc3c7;
+                    border-radius: 3px;
+                    margin-left: 10px;
+                    width: 200px;
+                "
+            />
+        </div>
+
         <div id="transfersList">
             {% if transfers %}
                 {% for handoff, encounter, patient, ambulance in transfers %}
@@ -72,16 +95,16 @@
     let selectedHandoffId = null;
 
     function selectTransfer(handoffId) {
-        // remove highlight from previous
+        // remove highlight from previous (use same .selected class as patients/encounters)
         if (selectedHandoffId) {
             const prev = document.getElementById("transfer-" + selectedHandoffId);
-            if (prev) prev.classList.remove("selected-transfer");
+            if (prev) prev.classList.remove("selected");
         }
 
         const el = document.getElementById("transfer-" + handoffId);
         if (!el) return;
 
-        el.classList.add("selected-transfer");
+        el.classList.add("selected");
         selectedHandoffId = handoffId;
 
         // build object from data- attributes
@@ -146,8 +169,63 @@
         `;
     }
 
+    function searchTransfers() {
+        const searchValue = document.getElementById("transferSearchInput").value.toLowerCase();
+        const items = document.querySelectorAll("#transfersList .list-item");
 
-    //auto-select first transfer if any
+        items.forEach((item) => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchValue)) {
+                item.style.display = "block";
+            } else {
+                item.style.display = "none";
+            }
+        });
+    }
+
+    function sortTransfers() {
+        const sortValue = document.getElementById("transferSortSelect").value;
+        const list = document.getElementById("transfersList");
+        const items = Array.from(list.getElementsByClassName("list-item"));
+
+        items.sort((a, b) => {
+            const divsA = a.getElementsByTagName("div");
+            const divsB = b.getElementsByTagName("div");
+
+            // line 1: "Handoff ID: ..."
+            const idA = divsA[0]?.innerText.trim() || "";
+            const idB = divsB[0]?.innerText.trim() || "";
+
+            // line 2: "Last, First (ID) – Encounter: ..."
+            const nameA = divsA[1]?.innerText.trim() || "";
+            const nameB = divsB[1]?.innerText.trim() || "";
+
+            // line 3: "time | Ambulance: ... | Hospital: ..."
+            const lineA = divsA[2]?.innerText || "";
+            const lineB = divsB[2]?.innerText || "";
+            const partsA = lineA.split("|");
+            const partsB = lineB.split("|");
+
+            const timeA = (partsA[0] || "").trim(); // "YYYY/MM/DD HH:MM"
+            const timeB = (partsB[0] || "").trim();
+
+            const hospitalA = (partsA[2] || "").replace("Hospital:", "").trim();
+            const hospitalB = (partsB[2] || "").replace("Hospital:", "").trim();
+
+            if (sortValue === "name") {
+                return nameA.localeCompare(nameB);
+            } else if (sortValue === "hospital") {
+                return hospitalA.localeCompare(hospitalB);
+            } else {
+                // default: time
+                return timeA.localeCompare(timeB);
+            }
+        });
+
+        items.forEach((item) => list.appendChild(item));
+    }
+
+    // auto-select first transfer if any
     document.addEventListener("DOMContentLoaded", function () {
         const first = document.querySelector("#transfersList .list-item");
         if (first) {
@@ -156,12 +234,5 @@
         }
     });
 </script>
-
-<style>
-    .list-item.selected-transfer {
-        background-color: #ecf0f1;
-        border-left: 3px solid #3498db;
-    }
-</style>
 
 {% endblock %}

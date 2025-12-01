@@ -29,7 +29,12 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ url_for('add_transfer') }}" style="max-width: 600px; margin: 20px 0;">
+    <form
+        method="POST"
+        action="{{ url_for('add_transfer') }}"
+        style="max-width: 600px; margin: 20px 0;"
+        autocomplete="off"
+    >
         <!-- only patientID is needed; encounter will be created automatically -->
         <input type="hidden" name="patientID" id="patientID">
 
@@ -45,6 +50,7 @@
                 name="paramedicName"
                 style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
                 required
+                autocomplete="off"
             >
         </div>
 
@@ -58,6 +64,7 @@
                 name="licenseNo"
                 style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
                 required
+                autocomplete="off"
             >
         </div>
 
@@ -72,6 +79,7 @@
                 maxlength="4"
                 style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
                 required
+                autocomplete="off"
             >
         </div>
 
@@ -90,12 +98,20 @@
                 <label for="hospitalTransferName" style="display: block; margin-bottom: 5px; font-weight: bold;">
                     Receiving Hospital Name
                 </label>
+                <!-- typeable dropdown using datalist -->
                 <input
+                    list="hospitalOptions"
                     type="text"
                     id="hospitalTransferName"
                     name="hospitalTransferName"
                     style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
+                    autocomplete="off"
                 >
+                <datalist id="hospitalOptions">
+                    {% for h in hospital_names %}
+                    <option value="{{ h }}"></option>
+                    {% endfor %}
+                </datalist>
             </div>
 
             <div style="margin-bottom: 15px;">
@@ -107,6 +123,7 @@
                     id="handoffTime"
                     name="handoffTime"
                     style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
+                    autocomplete="off"
                 >
             </div>
 
@@ -119,6 +136,7 @@
                     name="notes"
                     rows="4"
                     style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 3px;"
+                    autocomplete="off"
                 ></textarea>
             </div>
         </div>
@@ -167,13 +185,15 @@
                 <label for="searchPatientId"><strong>Search by Patient ID</strong></label>
                 <input id="searchPatientId" type="text"
                        placeholder="patient id"
-                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;"
+                       autocomplete="off">
             </div>
             <div style="flex: 1;">
                 <label for="searchPatientName"><strong>Search by Patient Name</strong></label>
                 <input id="searchPatientName" type="text"
                        placeholder="e.g., John Smith"
-                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;">
+                       style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 3px;"
+                       autocomplete="off">
             </div>
         </div>
 
@@ -225,8 +245,6 @@
     const isERHandoffCheckbox = document.getElementById('isERHandoff');
     const handoffFields = document.getElementById('handoffFields');
 
-
-
     function updateSubmitState() {
         const hasPatient = !!hiddenPatientId.value;
         const hasParamedic = paramedicInput.value.trim() !== '';
@@ -245,8 +263,6 @@
 
     // show modal immediately on page load
     modal.style.display = 'flex';
-
-
 
     function filterCandidates() {
         const patientIdFilter = searchPatientIdInput.value.toLowerCase();
