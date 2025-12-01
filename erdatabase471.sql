@@ -29,7 +29,7 @@ CREATE TABLE `patient` (
   `middleName` VARCHAR(50) DEFAULT NULL,
   `lastName` VARCHAR(50) NOT NULL,
   `address` VARCHAR(200) NOT NULL,
-  `phoneNumber` int(10) DEFAULT NULL,
+  `phoneNumber` BIGINT(10) DEFAULT NULL,
   `medHistory` text NULL DEFAULT NULL,
   -- Only allow Albertan healthcare number
   `healthCareNo` int(9) NULL DEFAULT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE `patient` (
   CONSTRAINT `chk_patient_phone_positive` CHECK (`phoneNumber` > 0),
   CONSTRAINT `chk_patient_phone_length` CHECK (CHAR_LENGTH(`phoneNumber`) = 10),
   CONSTRAINT `chk_patient_healthCareNo_positive` CHECK (`healthCareNo` > 0)
-  
+
   -- Must be validated in app code, CURDATE must be transformed into a non changing value.
   -- CONSTRAINT `chk_dob_valid` CHECK (`dob` < CURDATE())
 
@@ -202,7 +202,7 @@ CREATE TABLE `billingInvoice` (
   `invoiceDate` date NOT NULL,  -- Handle getting current date in app code
   -- Default to these values: billing invoice exists as soon as encounter is created, from there update its attributes
   `subTotal` DECIMAL(10,2) DEFAULT 0,
-  `billingStatus` enum('final','draft','paid') DEFAULT 'draft', 
+  `billingStatus` enum('final','draft','paid') DEFAULT 'draft',
 
   -- Billing invoice is a weak entity of encounter (which is a weak entity of patient)
   PRIMARY KEY (`patientID`, `encounterID`, `invoiceID`),
@@ -305,7 +305,7 @@ CREATE TABLE `ERHandoff` (
 
   FOREIGN KEY (`licenseNo`) REFERENCES `ambulance` (`licenseNo`),
   FOREIGN KEY (`patientID`, `encounterID`) REFERENCES `encounter` (`patientID`, `encounterID`)
-  
+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -589,4 +589,3 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2025-10-22 21:36:23
-

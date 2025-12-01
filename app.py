@@ -46,7 +46,7 @@ class Patient(db.Model):
     middleName = Column(String(50))
     lastName = Column(String(50), nullable=False)
     address = Column(String(200), nullable=False)
-    phoneNumber = Column(Integer)
+    phoneNumber = Column(BigInteger)
     medHistory = Column(Text)
     healthCareNo = Column(Integer)
     sex = Column(Enum('male', 'female', 'intersex', 'other'), nullable=False)
@@ -66,10 +66,10 @@ class Insurance(db.Model):
     __tablename__ = 'insurance'
 
     # Insurance is a weak entity of patient entity
-    # Composite PK using patientID (FK from patient entity) and policy number 
+    # Composite PK using patientID (FK from patient entity) and policy number
     #   - A patient may have multiple insurances, given they provide multiple policy numbers.
     patientID = db.Column(db.String(11), db.ForeignKey("patient.patientID"), primary_key = True, nullable = False)
-    policyNumber = db.Column(db.Integer, primary_key = True) 
+    policyNumber = db.Column(db.Integer, primary_key = True)
     memberID = db.Column(db.Integer, nullable = False)
     memberName = db.Column(db.String(50), nullable = False)
     companyName = db.Column(db.String(50), nullable = False)
@@ -139,7 +139,7 @@ class Ambulance(db.Model):
 
     # DB: unitCode is INT(4) – using Integer is fine
     unitCode = db.Column(db.Integer, nullable=False)
-    
+
 
 # define the ERHandoff model
 class ERHandoff(db.Model):
@@ -446,7 +446,7 @@ def patient_details(patient_id):
                 'insurances': [{
                     'patientID' : insurance.patientID,
                     'policyNumber' : insurance.policyNumber,
-                    'memberID' : insurance.memberID, 
+                    'memberID' : insurance.memberID,
                     'memberName' : insurance.memberName,
                     'companyName' : insurance.companyName,
                     'coverageAvailable' : insurance.coverageAvailable if insurance.coverageAvailable else None
@@ -966,7 +966,7 @@ def view_floor(floor):
 # Get all the rooms on a floor, given the floor number
 @app.route('/rooms-on-floor/<int:floor>')
 def get_floor_rooms(floor):
-    try: 
+    try:
         # Query the database for the rooms on the current floor being viewed, get tuples (roomNumber, roomStatus)
         rooms_tuples = db.session.query(Room.roomNumber, Room.roomStatus).filter_by(floor=floor).all()
 
@@ -975,9 +975,9 @@ def get_floor_rooms(floor):
         for room in rooms_tuples :
             roomNumber, roomStatus = room
             rooms_dictionary[roomNumber] = roomStatus
-        
+
         return jsonify(rooms_dictionary)
-    
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -997,10 +997,10 @@ def room_details(room_number):
                 'patientID': room.patientID if room.patientID else None,
                 'encounterID': room.encounterID if room.encounterID else None,
             })
-        
+
         else:
             return jsonify({'error': 'Room not found'}), 404
-    
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -1028,10 +1028,10 @@ def get_room_candidates():
             "lastName": p.lastName, "middleName": p.middleName or ""}
             for p in patients
         ])
-    
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-    
+
 @app.route('/update-room', methods=['POST'])
 def update_room():
     try:
