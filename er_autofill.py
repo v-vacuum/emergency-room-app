@@ -19,7 +19,7 @@ N_PATIENTS = 60
 N_EMPLOYEES = 28
 N_AMBULANCES = 20
 N_ENCOUNTERS = 150
-N_ROOMS = 40
+N_ROOMS = 54
 N_INSURANCES = 65
 N_BILLING = 125
 N_ERHANDOFF = 80
@@ -33,7 +33,7 @@ N_TREATED = 140
 N_TRIAGED = 135
 N_INVOICE_ADJ = 60
 
-ROOM_OCCUPANCY_RATE = 0.38
+ROOM_OCCUPANCY_RATE = 0.25
 
 INSURANCE_COMPANIES = [
     "Manulife Financial Corporation", "Great-West Lifeco", "Desjardins Group",
@@ -193,22 +193,37 @@ def insert_encounters(conn, patient_ids):
     return [(enc_id, pid) for pid, enc_id, *_ in data]
 
 def insert_rooms(conn, occupied_pairs):
-    used = set()
-    rows = []
+    used = set()    # Store used room numbers
+    rows = []       # Store rooms to put in database
+
+    # Initalize floors and subRoomNumbers with default values
+    # A room number is composed as: floor + subRoomNumber, if floor = 1 and subRoomNumber = 1, roomNumber = 101
+    floors = list(range(1, 4))
+    roomNumbers = list(range(1, 19))
+
+    # Randomly create occupied rooms using a random sample of encounters
     for enc_id, pat_id in occupied_pairs:
         while True:
-            rn = random.randint(1, 999)
-            if rn not in used: break
-        used.add(rn)
-        rows.append((rn, random.choice(["1","2","3"]), random.choice(["1","2","3","4","5"]),
-                     "occupied", pat_id, enc_id))
+            floor = str(random.choice(floors))
+            roomNumber = floor + str(random.choice(roomNumbers)).zfill(2)
+            
+            if roomNumber not in used: 
+                break
+
+        used.add(roomNumber)
+        rows.append((roomNumber, floor, random.choice(["1","2","3","4","5"]), "occupied", pat_id, enc_id))
+    
+    # Create remaining rooms
     while len(rows) < N_ROOMS:
-        while True:
-            rn = random.randint(1, 999)
-            if rn not in used: break
-        used.add(rn)
-        rows.append((rn, random.choice(["1","2","3"]), random.choice(["1","2","3","4","5"]),
-                     "available", None, None))
+        for floor in floors:
+            for subRoomNumber in roomNumbers:
+                roomNumber = str(floor) + str(subRoomNumber).zfill(2)
+                if roomNumber in used: 
+                    continue
+                
+                used.add(roomNumber)
+                rows.append((roomNumber, floor, random.choice(["1","2","3","4","5"]), "available", None, None))
+        
     cur = conn.cursor()
     cur.executemany("INSERT INTO room VALUES (%s,%s,%s,%s,%s,%s)", rows)
     conn.commit()
