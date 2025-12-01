@@ -6,6 +6,8 @@ import os
 from dotenv import load_dotenv
 import uuid
 from datetime import datetime
+from er_autofill import HOSPITAL_NAMES
+
 
 from sqlalchemy.orm.scoping import QueryPropertyDescriptor
 from sqlalchemy.sql import Nullable
@@ -147,12 +149,6 @@ class ERHandoff(db.Model):
 
     handoffID = db.Column('handOffID', db.Integer, primary_key=True, autoincrement=True)
 
-    # encounterID = db.Column(
-    #     db.String(10),
-    #     db.ForeignKey('encounter.encounterID'),
-    #     nullable=False
-    # )
-
     licenseNo = db.Column(db.String(8), primary_key=True, nullable=False)
     handoffTime = db.Column('handOffTime', db.DateTime)
     hospitalName = db.Column(db.String(100))
@@ -160,7 +156,6 @@ class ERHandoff(db.Model):
     patientID = db.Column(db.String(11))
     encounterID = db.Column(db.String(10))
 
-    # encounter = db.relationship('Encounter', backref='erhandoffs')
 
 
 class PrescribedByDoc(db.Model):
@@ -604,7 +599,10 @@ def add_transfer():
             # allow user to override time; if empty, use now
             handoff_time_str = request.form.get('handoffTime')
             if handoff_time_str:
-                handoff_time = datetime.strptime(handoff_time_str, '%Y-%m-%dT%H:%M')
+                handoff_time = datetime.strptime(
+                    handoff_time_str,
+                    '%Y-%m-%dT%H:%M'
+                )
             else:
                 handoff_time = datetime.now()
 
@@ -612,7 +610,25 @@ def add_transfer():
             if not (patient_id and paramedic_name and license_no and unit_code):
                 flash('Please select a patient and fill all ambulance fields.', 'danger')
                 patients = Patient.query.order_by(Patient.patientID).all()
-                return render_template('add_transfer.html', patients=patients)
+                return render_template(
+                    'add_transfer.html',
+                    patients=patients,
+                    hospital_names=HOSPITAL_NAMES
+                )
+
+            # if it's an ER handoff, make sure hospital name is provided
+            if is_er_handoff and not hospital_name:
+                flash('Please enter a receiving hospital name for an ER handoff.', 'danger')
+                patients = Patient.query.order_by(Patient.patientID).all()
+                return render_template(
+                    'add_transfer.html',
+                    patients=patients,
+                    hospital_names=HOSPITAL_NAMES
+                )
+
+            # fallback so hospitalName is never NULL (DB has NOT NULL)
+            if not hospital_name:
+                hospital_name = "N/A"
 
             # 1) create a NEW encounter for this transfer
             new_encounter = Encounter(
@@ -620,7 +636,7 @@ def add_transfer():
                 patientID=patient_id,
                 triageLevel='5',              # default triage level for transfers
                 checkInTime=handoff_time,     # use transfer time as check-in
-                encounterStatus='waiting',    # or another default if you prefer
+                encounterStatus='waiting',    # default status
                 arrivalMode='transfer'        # mark this as created from a transfer
             )
             db.session.add(new_encounter)
@@ -638,32 +654,38 @@ def add_transfer():
                 )
                 db.session.add(ambulance)
 
-            # 3) always create an ERHandoff row to represent this transfer
+            # 3) create an ERHandoff row
             new_handoff = ERHandoff(
-                # encounterID=new_encounter.encounterID,
                 licenseNo=license_no,
-                paramedicName=paramedic_name,  # 🔹 add this
-                hospitalName=hospital_name if is_er_handoff else None,
+                hospitalName=hospital_name,
                 handoffTime=handoff_time,
-                notes=notes if is_er_handoff else None
+                notes=notes if is_er_handoff else None,
+                patientID=patient_id,
+                encounterID=new_encounter.encounterID
             )
-
             db.session.add(new_handoff)
 
             db.session.commit()
             flash('Transfer saved successfully.', 'success')
-            # after save, go back to Transfers page
             return redirect(url_for('transfers'))
 
         except Exception as e:
             db.session.rollback()
             flash(f'Error saving transfer: {str(e)}', 'danger')
             patients = Patient.query.order_by(Patient.patientID).all()
-            return render_template('add_transfer.html', patients=patients)
+            return render_template(
+                'add_transfer.html',
+                patients=patients,
+                hospital_names=HOSPITAL_NAMES
+            )
 
     # GET: we only need patients for the popup
     patients = Patient.query.order_by(Patient.patientID).all()
-    return render_template('add_transfer.html', patients=patients)
+    return render_template(
+        'add_transfer.html',
+        patients=patients,
+        hospital_names=HOSPITAL_NAMES
+    )
 
 #place holder
 @app.route('/add-encounters', methods=['GET', 'POST'])

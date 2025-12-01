@@ -42,8 +42,53 @@ INSURANCE_COMPANIES = [
     "Intact Financial Corporation", "Aviva Canada Inc.", "The Co-operators",
 ]
 
-HOSPITAL_NAMES = ["Foothills Medical Centre", "Rockyview General Hospital",
-                  "Peter Lougheed Centre", "South Health Campus"]
+HOSPITAL_NAMES = [
+    "Airdrie Community Health Centre",
+    "Alberta Children’s Hospital",
+    "Alberta Hospital Edmonton",
+    "Arthur J.E. Child Comprehensive Cancer Centre",
+    "Athabasca Healthcare Centre",
+    "Banff Mineral Springs Hospital",
+    "Barrhead Healthcare Centre",
+    "Bassano Health Centre",
+    "Big Country Health Centre (Oyen)",
+    "Bonnyville Health Centre",
+    "Bow Island Health Centre",
+    "Boyle Healthcare Centre",
+    "Brooks Health Centre",
+    "Canmore General Hospital",
+    "Cardston Health Centre",
+    "Centennial Centre for Mental Health and Brain Injury (Ponoka)",
+    "Chinook Regional Hospital (Lethbridge)",
+    "Claresholm General Hospital",
+    "Cold Lake Healthcare Centre",
+    "Consort Health Centre",
+    "Devon General Hospital",
+    "East Edmonton Health Centre",
+    "Edmonton Community Health Hub North",
+    "Foothills Medical Centre",
+    "Fort Saskatchewan Community Hospital",
+    "Glenrose Rehabilitation Hospital",
+    "Grey Nuns Community Hospital & Health Centre",
+    "High River General Hospital",
+    "Kaye Edmonton Clinic",
+    "Leduc Community Hospital (Health Centre)",
+    "Lois Hole Hospital for Women (Edmonton)",
+    "Medicine Hat Regional Hospital",
+    "Misericordia Community Hospital (Edmonton)",
+    "Myron Thompson Health Centre (Sundre)",
+    "Northeast Community Health Centre (Edmonton)",
+    "Northern Lights Regional Health Centre (Fort McMurray)",
+    "Olds Hospital and Care Centre",
+    "Peter Lougheed Centre (Calgary)",
+    "Red Deer Regional Hospital Centre",
+    "Rockyview General Hospital (Calgary)",
+    "Royal Alexandra Hospital (Edmonton)",
+    "South Health Campus (Calgary)",
+    "Strathcona Community Hospital (Sherwood Park)",
+    "Sturgeon Community Hospital (St. Albert / area)"
+]
+
 
 # -----------------------------
 # Helpers
